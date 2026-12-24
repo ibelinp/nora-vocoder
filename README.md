@@ -58,8 +58,9 @@ Mean of 24 clips; higher is better. All three have the same average power.
 
 - **Against Mondrian**: lower everywhere.
 - **Against FreeDV RADE V2**: a tie in PESQ, within 0.06 in every condition in the figure. RADE V2 does that in
-  820 Hz, a good deal narrower than this signal. PESQ says little about the character of a voice, so
-  compare them by ear.
+  820 Hz, a good deal narrower than this signal. PESQ says little about the character of a voice.
+  **To my ear, Mondrian Narrow still sounds more natural than RADE V2, with less stringiness.** That is my own
+  listening, not a formal test.
 
 ![Speech lost on weak signals](docs/dropouts.png)
 

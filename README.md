@@ -50,8 +50,8 @@ The price is fewer values to describe the voice with, and fewer carriers to fall
 fading takes some out. In the simulations the price is larger than the gain: Mondrian keeps the better score
 even at -4 dB, though the gap shrinks from 0.38 on a clean channel to 0.10 there.
 
-**I have used NORA on the air and it works very well.** There are no on-air measurements yet: every number on this page is
-from a simulated HF channel, and there has been no formal listening test. Reports are welcome.
+**I have used NORA on the air and it works very well.** Tried so far on 17, 15 and 10 m, over a very weak but
+stable channel. There are no on-air measurements yet: every number on this page is from a simulated HF channel, and there has been no formal listening test. Reports are welcome.
 
 ## How good is it?
 

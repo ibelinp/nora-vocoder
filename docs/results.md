@@ -21,10 +21,10 @@ speakers and languages kept out of training; the other eight are clips used for 
 | -2 dB | **1.56** | 1.71 | 1.66 | 1.51 | -0.15 ± 0.07 | +0.06 ± 0.09 |
 | -4 dB | **1.42** | 1.52 | 1.47 | 1.39 | -0.10 ± 0.04 | +0.02 ± 0.08 |
 | 10 dB moderate | **1.84** | 2.08 | 1.96 | 1.83 | -0.24 ± 0.10 | +0.01 ± 0.11 |
-| 5 dB moderate | **1.68** | 1.93 | 1.86 | 1.70 | -0.24 ± 0.09 | -0.02 ± 0.09 |
+| 5 dB moderate | **1.68** | 1.93 | 1.86 | 1.70 | -0.25 ± 0.09 | -0.02 ± 0.09 |
 | 2 dB moderate | **1.57** | 1.74 | 1.69 | 1.54 | -0.16 ± 0.08 | +0.04 ± 0.14 |
 | 0 dB moderate | **1.48** | 1.58 | 1.53 | 1.46 | -0.10 ± 0.08 | +0.02 ± 0.12 |
-| 10 dB poor | **1.60** | 1.83 | 1.75 | 1.09 | -0.23 ± 0.14 | +0.51 ± 0.14 |
+| 10 dB poor | **1.60** | 1.83 | 1.75 | 1.09 | -0.23 ± 0.14 | +0.51 ± 0.13 |
 
 ± is twice the standard error over the clips.
 
@@ -75,8 +75,8 @@ made here, so the table would compare two receivers and not the two signals.
 | Input | Sound that comes out |
 |---|---|
 | Noise | none |
-| Mondrian's signal | none |
-| An SSB voice | about 2 seconds a minute |
+| Mondrian's signal, steady or fading | none, in 240 overs of 50 s |
+| An SSB voice | about 1.5 seconds a minute |
 | A strong signal cut off without its end marker | goes on for about 1.6 s |
 | A -3 dB signal cut off without its end marker | goes on for about 2.3 s |
 

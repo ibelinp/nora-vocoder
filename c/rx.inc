@@ -28,6 +28,7 @@
  * the long window is run again once it fits inside the new signal, and if it
  * disagrees about the frequency, it wins. */
 #define VERIFY_TRIES 8
+#define VERIFY_FRAMES 8           /* the window that checks a lock from 2 or 4 frames: 16 would leave a wrong one for a second more */
 #ifndef ACQ_T4
 #define ACQ_T4 12.0f
 #endif
@@ -41,6 +42,12 @@
 #define KAPPA ((NFFT / (float)NC) / 50.0f)
 #define ESN0_PER_SNR (3000.0f * NFFT / FS / NC)
 
+#ifndef WIDE_FACTOR
+#define WIDE_FACTOR 1.0f
+#endif
+#define WIDE_NC 47                /* the wide Mondrian signal, see rx_wide() */
+#define WIDE_K0 7
+
 typedef struct {
     cpx fir[RX_TAPS];
     float hist[RX_TAPS];
@@ -48,6 +55,7 @@ typedef struct {
     long base;                    /* absolute index of buf[0] */
     int len;
     cpx ptime[2][NFFT];           /* pilots in the time domain */
+    cpx pwide[2][NFFT];           /* wide Mondrian's pilots, to tell its signal from ours */
     float *metric;                /* 2 x PERIOD */
 
     int sync, lost, frame, have_prev;
@@ -55,7 +63,7 @@ typedef struct {
     float usual, vol, avg;        /* see rx_gate() */
     long watch_at, w_fstart;      /* the long window while locked, see rx_watch() */
     double w_fo;
-    int w_n;
+    int w_n, verify_n;
     int gone, silent, mute;
     long fstart;                  /* absolute index where the current frame starts */
     long last_search;
@@ -106,6 +114,12 @@ static void rx_open(nora_t *m) {
         memset(F, 0, sizeof F);
         memcpy(F + K0, m->pilot[root], sizeof(cpx) * NC);
         fft_inv(&m->f160, F, r->ptime[root]);
+        memset(F, 0, sizeof F);
+        for (int k = 0; k < WIDE_NC; k++) {
+            double ph = (root ? 1 : -1) * M_PI * k * (k + 1) / WIDE_NC;
+            F[WIDE_K0 + k].re = (float)cos(ph); F[WIDE_K0 + k].im = (float)sin(ph);
+        }
+        fft_inv(&m->f160, F, r->pwide[root]);
     }
     nora_rx_reset(m);
 }
@@ -239,11 +253,38 @@ static long frame_gap(long a, long b) {
     return d > PERIOD / 2 ? PERIOD - d : d;
 }
 
+/* Wide Mondrian has the same frames and similar chirps, 47 carriers on 350 to
+ * 2650 Hz. When it fades, the part that is left can look like our pilots. So
+ * every find is held against its pilots too. Returns their peak over mean. */
+static float rx_wide(rx_t *r, const cpx *y, int n) {
+    static float W[2][PERIOD];
+    float mean = 0, peak = 0;
+    memset(W, 0, sizeof W);
+    for (int root = 0; root < 2; root++) {
+        const cpx *p = r->pwide[root];
+        for (int i = 0; i < n; i++) {
+            float sr = 0, si = 0;
+            for (int k = 0; k < NFFT; k++) {
+                sr += y[i + k].re * p[k].re + y[i + k].im * p[k].im;
+                si += y[i + k].im * p[k].re - y[i + k].re * p[k].im;
+            }
+            W[root][i % PERIOD] += sr * sr + si * si;
+        }
+        for (int i = 0; i < PERIOD; i++) mean += W[root][i] / PERIOD;
+    }
+    for (int d = -14; d <= 14; d++)
+        for (int t = 0; t < PERIOD; t++) {
+            float v = W[0][(t - d + PERIOD) % PERIOD] + W[1][(t + FRAME + d) % PERIOD];
+            if (v > peak) peak = v;
+        }
+    return peak / (mean + 1e-20f);
+}
+
 /* With probe set, a find is only noted in cand_fstart and cand_fo. */
 static int rx_acquire(nora_t *m, rx_t *r, int frames, float thresh, int probe) {
     /* The long window leaves 240 ms after it for the frequency estimate; the
      * short ones, which only pass on a strong signal, use what they have. */
-    int tail = frames == ACQ_FRAMES ? PERIOD : 0;
+    int tail = frames == ACQ_FRAMES || (frames == VERIFY_FRAMES && probe) ? PERIOD : 0;
     int n = frames * FRAME, off = r->len - n - NFFT - tail;
     if (off < 0 || r->base + off < r->fresh) return 0;
     const cpx *y = r->buf + off;
@@ -289,6 +330,10 @@ static int rx_acquire(nora_t *m, rx_t *r, int frames, float thresh, int probe) {
         float a = M0[(pk - d + 2 * PERIOD) % PERIOD], b = M1[(pk + FRAME + d + PERIOD) % PERIOD];
         if ((a < b ? a : b) < 0.25f * (a + b)) return 0;
     }
+    {
+        float w = rx_wide(r, y, n);
+        if (w > WIDE_FACTOR * peak / (mean + 1e-20f)) return 0;
+    }
     for (int back = 36; back > 0; back--)          /* earliest strong path */
         if (MSUM(pk - back + PERIOD) > 0.35f * peak) { pk = (pk - back + PERIOD) % PERIOD; break; }
 #undef MSUM
@@ -308,7 +353,8 @@ static int rx_acquire(nora_t *m, rx_t *r, int frames, float thresh, int probe) {
     if (!probe) {
         rx_commit(r, r->cand_fstart + (frames > ACQ_KEEP ? (frames - ACQ_KEEP) * FRAME : 0), fo);
         r->verify_left = frames == ACQ_FRAMES ? 0 : VERIFY_TRIES;
-        r->verify_at = r->cand_fstart + ACQ_FRAMES * FRAME + NFFT + PERIOD;
+        r->verify_n = frames < VERIFY_FRAMES ? VERIFY_FRAMES : ACQ_FRAMES;
+        r->verify_at = r->cand_fstart + r->verify_n * FRAME + NFFT + PERIOD;
     }
     (void)m;
     return 1;
@@ -670,13 +716,14 @@ int nora_rx(nora_t *m, const float *modem, int n, float *out) {
                     if (getenv("NORA_DEBUG")) fprintf(stderr, "jump %ld samples\n", frame_gap(r->cand_fstart, mine));
                     rx_commit(r, r->cand_fstart, r->cand_fo);
                     r->verify_left = VERIFY_TRIES;
-                    r->verify_at = r->cand_fstart + ACQ_FRAMES * FRAME + NFFT + PERIOD;
+                    r->verify_n = VERIFY_FRAMES;
+                    r->verify_at = r->cand_fstart + VERIFY_FRAMES * FRAME + NFFT + PERIOD;
                     dec_reset(m);
                 } else { r->prev_cand = r->cand_fstart; r->probe_n = 1; }
             } else r->probe_n = 0;
             if (r->sync && r->verify_left && r->base + r->len >= r->verify_at) {
                 r->verify_left--; r->verify_at += PERIOD;
-                if (rx_acquire(m, r, ACQ_FRAMES, ACQ_THRESHOLD, 1) && frame_gap(r->cand_fstart, mine) <= JUMP_TOL) {
+                if (rx_acquire(m, r, r->verify_n, r->verify_n == ACQ_FRAMES ? ACQ_THRESHOLD : ACQ_T8, 1) && frame_gap(r->cand_fstart, mine) <= JUMP_TOL) {
                     r->verify_left = 0;
                     if (fabs(r->cand_fo - r->fo) > 25.0) {
                         /* same signal, other frequency: restart on it at the frame now due */

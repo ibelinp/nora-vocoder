@@ -4,6 +4,10 @@
 
 <p align="center"><b><a href="#listen">Listen</a></b> &nbsp;·&nbsp; <b><a href="docs/using_nora.md">Use it in your program</a></b> &nbsp;·&nbsp; <b><a href="docs/waveform.md">The signal</a></b> &nbsp;·&nbsp; <b><a href="docs/results.md">Results</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/ibelinp/mondrian-vocoder">Mondrian, the flagship</a></b></p>
 
+<p align="center"><b>N</b>arrow <b>O</b>FDM <b>R</b>adio <b>A</b>utoencoder</p>
+
+<p align="center">by Pieter Ibelings (N4IP)</p>
+
 > [!WARNING]
 > **NORA is not Mondrian, and the two cannot talk to each other.** NORA is a different,
 > narrower signal. A Mondrian or Mondrian Lite station hears nothing from a NORA station, and
@@ -14,10 +18,6 @@
 > [Mondrian](https://github.com/ibelinp/mondrian-vocoder). NORA scored lower in every condition
 > measured here, on strong and weak signals. It is an experiment to find out where a narrower
 > signal might help.
-
-<p align="center"><b>N</b>arrow <b>O</b>FDM <b>R</b>adio <b>A</b>utoencoder</p>
-
-<p align="center">by Pieter Ibelings (N4IP)</p>
 
 ## What it is
 

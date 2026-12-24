@@ -640,8 +640,8 @@ int nora_tx_end(nora_t *m, float *out) {
 /* Version 4 of the weights file: the same numbers as version 3, but as tables of
  * rows, columns and bits (int32). 32 bits: floats. 8 bits: one float scale per
  * row, then the rows as signed bytes. Version 5 (Mondrian Lite): the same with
- * one more number in the header, the decoder's width at 100 frames/s. Version 6 (narrow
- * Mondrian, the only one read here): and one more, the number of carriers. */
+ * one more number in the header, the decoder's width at 100 frames/s. Version 6 (NORA,
+ * the only one read here): and one more, the number of carriers. */
 static int read_tables(FILE *f, float *w, size_t n) {
     while (n) {
         int32_t t[3];

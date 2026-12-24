@@ -4,21 +4,15 @@
 #define RX_TAPS 65
 #define RX_CAP (40 * FRAME)       /* complex sample buffer */
 #define DF_HZ 50.0
-#ifndef RETUNE_ON
 #define RETUNE_ON 1
-#endif
-#ifndef RETUNE_SIGN
 #define RETUNE_SIGN 1
-#endif
 #define ACQ_FRAMES 16             /* longest acquisition window, 1.92 s: for weak and fading signals */
 #define ACQ_KEEP 8                /* of that window, only this much is decoded at the lock */
 /* A new signal is looked for in windows of 2, 4, 8 and 16 frames. The short ones
  * find a good signal quickly; they see fewer pilots, so noise alone reaches
  * higher, and they need a higher peak to be believed. */
 #define ACQ_STEP (FRAME / 2)      /* look every 60 ms while unlocked */
-#ifndef ACQ_T2
 #define ACQ_T2 18.0f
-#endif
 /* While locked the receiver keeps looking with the shortest window. A strong
  * signal whose frames start somewhere else, seen twice running, is a new
  * transmission (the old one was cut off without its end marker): move to it. */
@@ -29,12 +23,8 @@
  * disagrees about the frequency, it wins. */
 #define VERIFY_TRIES 8
 #define VERIFY_FRAMES 8           /* the window that checks a lock from 2 or 4 frames: 16 would leave a wrong one for a second more */
-#ifndef ACQ_T4
 #define ACQ_T4 12.0f
-#endif
-#ifndef ACQ_T8
 #define ACQ_T8 6.5f
-#endif
 #define PERIOD (2 * FRAME)
 #define ADV 4                     /* FFT window starts 0.5 ms early */
 #define ACQ_THRESHOLD NORA_SEARCH_THRESHOLD   /* pilot metric, peak over mean */
@@ -42,9 +32,7 @@
 #define KAPPA ((NFFT / (float)NC) / 50.0f)
 #define ESN0_PER_SNR (3000.0f * NFFT / FS / NC)
 
-#ifndef WIDE_FACTOR
 #define WIDE_FACTOR 1.0f
-#endif
 #define WIDE_NC 47                /* the wide Mondrian signal, see rx_wide() */
 #define WIDE_K0 7
 
@@ -315,7 +303,6 @@ static int rx_acquire(nora_t *m, rx_t *r, int frames, float thresh, int probe) {
     int d = bestd, pk = 0; float peak = 0;
 #define MSUM(t) (M0[((t) - d + 2 * PERIOD) % PERIOD] + M1[((t) + FRAME + d + PERIOD) % PERIOD])
     for (int t = 0; t < PERIOD; t++) if (MSUM(t) > peak) { peak = MSUM(t); pk = t; }
-    if (!probe && getenv("NORA_DEBUG")) fprintf(stderr, "acq %d q %.2f d %d pk %d\n", frames, peak / (mean + 1e-20f), d, pk);
     if (frames == ACQ_FRAMES) for (int i = 0; i < NORA_SEARCH_POINTS; i++) {       /* for a display: strongest point of each bin */
         float b = 0;
         for (int t = i * (PERIOD / NORA_SEARCH_POINTS); t < (i + 1) * (PERIOD / NORA_SEARCH_POINTS); t++)
@@ -444,9 +431,7 @@ static float rx_delay(rx_t *r, const cpx *H, int parity) {
 /* A lock can land on a late path when the first one was in a fade at that
  * moment. The smoothed channel estimate leaves out what lies before the
  * window, so this looks at the bare pilot: samples to move back, or 0. */
-#ifndef EARLY_PEAK
 #define EARLY_PEAK 3.0f
-#endif
 #define EARLY_MIN 6               /* smaller errors are left to the slow tracking */
 static int rx_early(rx_t *r, const cpx *Hls) {
     float peak = 0, mean = 0;
@@ -500,12 +485,8 @@ static void rx_cp_corr(rx_t *r, long s, double *cr, double *ci) {
 #define PILOT_SURE 0.85f
 #define PILOT_STRONG 30.0f        /* about 14 dB SNR */
 #define PILOT_WEAK 4.0f           /* about 5 dB */
-#ifndef AVG_OFF
 #define AVG_OFF 0.20f
-#endif
-#ifndef AVG_ON
 #define AVG_ON 0.35f
-#endif
 #define SILENT_FRAMES 16          /* 1.9 s */
 static int rx_gate(rx_t *r, float now, float *out, int n) {
     r->avg += 0.25f * (fminf(now, 2.0f) - r->avg);
@@ -670,7 +651,6 @@ static void rx_watch(nora_t *m, rx_t *r) {
     if (fabs(f - r->fo) < 4.0 && frame_gap(c, mine) <= 12) { r->w_n = 0; return; }
     if (r->w_n && frame_gap(c, r->w_fstart) <= 24 && fabs(f - r->w_fo) < 4.0) {
         long k = (r->fstart - c + PERIOD / 2) / PERIOD;
-        if (getenv("NORA_DEBUG")) fprintf(stderr, "watch: %.1f -> %.1f Hz, %ld samples\n", r->fo, f, frame_gap(c, mine));
         rx_commit(r, c + k * PERIOD, f);
         dec_reset(m);
     } else { r->w_n = 1; r->w_fstart = c; r->w_fo = f; }
@@ -713,7 +693,6 @@ int nora_rx(nora_t *m, const float *modem, int n, float *out) {
             if (rx_acquire(m, r, 2, ACQ_T2, 1) && (frame_gap(r->cand_fstart, mine) > JUMP_TOL
                                                    || (frame_gap(r->cand_fstart, mine) > 8 && r->lost >= 2))) {
                 if (r->probe_n && frame_gap(r->cand_fstart, r->prev_cand) <= 8) {
-                    if (getenv("NORA_DEBUG")) fprintf(stderr, "jump %ld samples\n", frame_gap(r->cand_fstart, mine));
                     rx_commit(r, r->cand_fstart, r->cand_fo);
                     r->verify_left = VERIFY_TRIES;
                     r->verify_n = VERIFY_FRAMES;
@@ -728,7 +707,6 @@ int nora_rx(nora_t *m, const float *modem, int n, float *out) {
                     if (fabs(r->cand_fo - r->fo) > 25.0) {
                         /* same signal, other frequency: restart on it at the frame now due */
                         long k = (r->fstart - r->cand_fstart + PERIOD / 2) / PERIOD;
-                        if (getenv("NORA_DEBUG")) fprintf(stderr, "retune %.1f -> %.1f Hz\n", r->fo, r->cand_fo);
                         rx_commit(r, r->cand_fstart + k * PERIOD, r->cand_fo);
                         dec_reset(m);
                     } else if (fabs(r->cand_fo - r->fo) > 2.0) {

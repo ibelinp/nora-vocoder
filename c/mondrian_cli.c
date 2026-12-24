@@ -1,4 +1,4 @@
-/* Mondrian Narrow command line tool.
+/* Mondrian 1N command line tool.
  *   mondrian_narrow tx WEIGHTS speech16k.wav modem8k.wav [CALLSIGN [GRID]]
  *   mondrian_narrow rx WEIGHTS modem8k.wav speech16k.wav
  * WAV files: 16-bit PCM mono. */

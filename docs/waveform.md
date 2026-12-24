@@ -1,4 +1,4 @@
-# Mondrian Narrow waveform specification (experimental)
+# Mondrian 1N waveform specification (experimental)
 
 This describes the signal on the air. It has the structure of
 [Mondrian's](https://github.com/ibelinp/mondrian-vocoder/blob/main/docs/waveform.md) with fewer carriers,

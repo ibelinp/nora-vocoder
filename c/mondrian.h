@@ -1,4 +1,4 @@
-/* Narrow Mondrian: neural digital voice for HF radio, 29 carriers on 800 to 2200 Hz.
+/* Mondrian 1N (narrow): neural digital voice for HF radio, 29 carriers on 800 to 2200 Hz.
  * Plain C99, no dependencies beyond libm. MIT license.
  *
  * Speech is 16 kHz mono float in +-1. Modem audio is 8 kHz mono float: feed

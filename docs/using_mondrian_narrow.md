@@ -1,10 +1,10 @@
-# Using Mondrian Narrow in your own program
+# Using Mondrian 1N in your own program
 
 Everything is in `c/mondrian.h`. Speech is 16 kHz mono float within +/-1. The radio side
 is 8 kHz mono float: ordinary audio, into and out of an SSB radio.
 
 **It does not work with Mondrian or Mondrian Lite on the air.** Offer it as a separate mode named
-"Mondrian Narrow".
+"Mondrian 1N".
 
 ## Adding it
 

@@ -1,17 +1,17 @@
-<p align="center"><img src="docs/banner.png" alt="Mondrian Narrow: an experiment, neural digital voice for HF in 1.4 kHz. Does not work with Mondrian on the air."></p>
+<p align="center"><img src="docs/banner.png" alt="Mondrian 1N: narrow neural digital voice for HF, an experiment. Does not work with Mondrian on the air."></p>
 
 <p align="center"><img alt="Experimental" src="https://img.shields.io/badge/status-experimental-d3261d?style=flat-square&labelColor=14130f"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-cdc9be?style=flat-square&labelColor=14130f"> <img alt="Plain C99" src="https://img.shields.io/badge/plain-C99-1c4a9c?style=flat-square&labelColor=14130f"> <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-f2c61b?style=flat-square&labelColor=14130f"></p>
 
 <p align="center"><b><a href="#listen">Listen</a></b> &nbsp;·&nbsp; <b><a href="docs/using_mondrian_narrow.md">Use it in your program</a></b> &nbsp;·&nbsp; <b><a href="docs/waveform.md">The signal</a></b> &nbsp;·&nbsp; <b><a href="docs/results.md">Results</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/ibelinp/mondrian-vocoder">Mondrian, the flagship</a></b></p>
 
 > [!WARNING]
-> **This is not Mondrian, and the two cannot talk to each other.** Mondrian Narrow is a different,
-> narrower signal. A Mondrian or Mondrian Lite station hears nothing from a Narrow station, and
-> the other way round. Both ends must run Mondrian Narrow.
+> **This is not Mondrian, and the two cannot talk to each other.** Mondrian 1N (N for narrow) is a different,
+> narrower signal, in spite of the similar name. A Mondrian or Mondrian Lite station hears nothing from a 1N station, and
+> the other way round. Both ends must run Mondrian 1N.
 
 > [!IMPORTANT]
 > **Mondrian sounds better.** If you have room for its 2.4 kHz signal, use
-> [Mondrian](https://github.com/ibelinp/mondrian-vocoder). Narrow scored lower in every condition
+> [Mondrian](https://github.com/ibelinp/mondrian-vocoder). 1N scored lower in every condition
 > measured here, on strong and weak signals. It is an experiment to find out where a narrower
 > signal might help.
 
@@ -23,9 +23,9 @@ Your voice goes through an ordinary SSB transmitter as a signal about 1.4 kHz wi
 comes back as 16 kHz speech. It works like Mondrian, with 29 carriers instead of 47 and networks
 the size of Mondrian Lite's.
 
-| | Mondrian Narrow | Mondrian | Mondrian Lite |
+| | Mondrian 1N | Mondrian | Mondrian Lite |
 |---|---|---|---|
-| Works on the air with | **only Mondrian Narrow** | Mondrian and Lite | Mondrian and Lite |
+| Works on the air with | **only Mondrian 1N** | Mondrian and Lite | Mondrian and Lite |
 | Carriers | 29 | 47 | 47 |
 | Audio range | 800 to 2200 Hz | 350 to 2650 Hz | 350 to 2650 Hz |
 | Width, 99% of the power | 1.42 kHz | 2.29 kHz | the same signal |
@@ -59,12 +59,12 @@ Mean of 24 clips; higher is better. All three have the same average power.
 - **Against Mondrian**: lower everywhere.
 - **Against FreeDV RADE V2**: a tie in PESQ, within 0.06 in every condition in the figure. RADE V2 does that in
   820 Hz, a good deal narrower than this signal. PESQ says little about the character of a voice.
-  **To my ear, Mondrian Narrow still sounds more natural than RADE V2, with less stringiness.** That is my own
+  **To my ear, Mondrian 1N still sounds more natural than RADE V2, with less stringiness.** That is my own
   listening, not a formal test.
 
 ![Speech lost on weak signals](docs/dropouts.png)
 
-How much speech drops out during 50-second overs. Narrow holds on longer than RADE V2 at -8 dB
+How much speech drops out during 50-second overs. 1N holds on longer than RADE V2 at -8 dB
 in noise and at -6 dB in moderate fading; elsewhere in the figure they are close. Mondrian is not in
 this figure because its published receiver is older and does not have the weak-signal changes made here.
 
@@ -74,7 +74,7 @@ All the numbers, and what they do not say, are in [docs/results.md](docs/results
 
 Simulated HF, the same talker and the same channel for both. GitHub offers the files for download.
 
-| | Original | Mondrian Narrow | Mondrian |
+| | Original | Mondrian 1N | Mondrian |
 |---|---|---|---|
 | Low-voiced man, 0 dB | [WAV](docs/audio/low_voiced_man_original.wav) | [WAV](docs/audio/low_voiced_man_0dB_narrow.wav) | [WAV](docs/audio/low_voiced_man_0dB_mondrian.wav) |
 | Low-voiced man, 5 dB, fading | | [WAV](docs/audio/low_voiced_man_5dB_fading_narrow.wav) | [WAV](docs/audio/low_voiced_man_5dB_fading_mondrian.wav) |
@@ -115,7 +115,7 @@ mondrian_rx_status(m, &status);                     /* lock, SNR, tuning, callsi
 Compile `c/mondrian.c` with `-O3 -ffast-math` and link the maths library. Buffers, threads,
 radio settings and using it next to Mondrian are in [docs/using_mondrian_narrow.md](docs/using_mondrian_narrow.md).
 
-**Please label it "Mondrian Narrow" in your program**, not "Mondrian", so that nobody waits for an
+**Please label it "Mondrian 1N" in your program**, not "Mondrian", so that nobody waits for an
 answer from a station that cannot hear them.
 
 | One core of an Apple M5 Max | |
@@ -186,7 +186,7 @@ The code that trained the networks is not included.
 
 ## Credits
 
-Mondrian Narrow is built on [Mondrian](https://github.com/ibelinp/mondrian-vocoder), whose README lists
+Mondrian 1N is built on [Mondrian](https://github.com/ibelinp/mondrian-vocoder), whose README lists
 all the sources. It was written by Pieter Ibelings (N4IP) with Claude.
 
 Sending speech as learned continuous values, with no bitstream, was brought to HF voice by

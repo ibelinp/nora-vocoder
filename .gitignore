@@ -1,0 +1,7 @@
+.DS_Store
+build/
+c/mondrian_narrow
+c/test_mondrian
+c/latency_test
+c/lock_test
+c/rekey_test

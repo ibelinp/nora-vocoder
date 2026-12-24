@@ -50,7 +50,7 @@ The price is fewer values to describe the voice with, and fewer carriers to fall
 fading takes some out. In the simulations the price is larger than the gain: Mondrian keeps the better score
 even at -4 dB, though the gap shrinks from 0.38 on a clean channel to 0.10 there.
 
-I have tested it on the air. There are no on-air measurements yet: every number on this page is
+**I have used NORA on the air and it works very well.** There are no on-air measurements yet: every number on this page is
 from a simulated HF channel, and there has been no formal listening test. Reports are welcome.
 
 ## How good is it?
@@ -60,9 +60,9 @@ from a simulated HF channel, and there has been no formal listening test. Report
 Mean of 24 clips; higher is better. All three have the same average power.
 
 - **Against Mondrian**: lower everywhere.
-- **Against FreeDV RADE V2**: a tie in PESQ, within 0.06 in every condition in the figure. RADE V2 does that in
-  820 Hz, a good deal narrower than this signal. PESQ says little about the character of a voice.
-  **To my ear, NORA still sounds more natural than RADE V2, with less stringiness.** That is my own
+- **Against FreeDV RADE V2**: a tie in PESQ, within 0.06 in every condition in the figure. RADE V2 deserves
+  credit for that: it needs only 820 Hz, a little over half the width of this signal. PESQ says little about the character of a voice.
+  **To my ear, NORA sounds better than RADE V2: more natural, with less stringiness.** That is my own
   listening, not a formal test.
 
 ![Speech lost on weak signals](docs/dropouts.png)

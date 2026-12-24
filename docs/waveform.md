@@ -1,10 +1,10 @@
-# Mondrian 1N waveform specification (experimental)
+# NORA waveform specification (experimental)
 
 This describes the signal on the air. It has the structure of
 [Mondrian's](https://github.com/ibelinp/mondrian-vocoder/blob/main/docs/waveform.md) with fewer carriers,
 and **the two are not compatible**: the carriers, the pilots and the networks differ. Everything here is fixed by the
 transmitter; the voice carriers hold continuous values produced by the encoder network, which is
-defined by the weights file. The reference code is `c/mondrian.c`.
+defined by the weights file. The reference code is `c/nora.c`.
 
 ## Numerology
 

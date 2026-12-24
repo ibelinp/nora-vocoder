@@ -1,6 +1,6 @@
 /* Simple HF channel simulator for demos and tests (not part of the codec). */
-#ifndef MONDRIAN_CHANSIM_H
-#define MONDRIAN_CHANSIM_H
+#ifndef NORA_CHANSIM_H
+#define NORA_CHANSIM_H
 typedef struct chansim chansim_t;
 chansim_t *chansim_open(unsigned seed);
 void chansim_close(chansim_t *c);

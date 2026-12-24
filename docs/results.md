@@ -11,7 +11,7 @@ testing on the air. SNR is in 3 kHz, every signal has the same average power, an
 Wideband PESQ against the original recording, mean of 24 clips, higher is better. Sixteen clips are from
 speakers and languages kept out of training; the other eight are clips used for comparisons during development.
 
-| Channel | **1N** | Mondrian | Mondrian Lite | RADE V2 | 1N minus Mondrian | 1N minus RADE V2 |
+| Channel | **NORA** | Mondrian | Mondrian Lite | RADE V2 | NORA minus Mondrian | NORA minus RADE V2 |
 |---|---|---|---|---|---|---|
 | Clean | **1.98** | 2.36 | 2.21 | 2.05 | -0.38 ± 0.07 | -0.06 ± 0.12 |
 | 10 dB | **1.96** | 2.29 | 2.12 | 1.97 | -0.33 ± 0.06 | -0.02 ± 0.13 |
@@ -29,7 +29,7 @@ speakers and languages kept out of training; the other eight are clips used for 
 ± is twice the standard error over the clips.
 
 - **Mondrian is better in every row**, and so is Mondrian Lite. The gap is largest on good signals and smallest on weak ones.
-- **1N and RADE V2 tie**, except in poor fading at 10 dB, where RADE V2 loses the signal in this
+- **NORA and RADE V2 tie**, except in poor fading at 10 dB, where RADE V2 loses the signal in this
   simulation. RADE V2 needs only 820 Hz.
 
 ## Speech lost on weak signals
@@ -38,7 +38,7 @@ speakers and languages kept out of training; the other eight are clips used for 
 
 Twelve overs of 50 seconds. Lost means more than 15 dB too quiet, or missing. Lower is better.
 
-| Channel | **1N** | RADE V2 | Difference |
+| Channel | **NORA** | RADE V2 | Difference |
 |---|---|---|---|
 | 0 dB | **0.4%** | 0.8% | -0.4 ± 0.4 |
 | -2 dB | **0.5%** | 1.1% | -0.6 ± 0.4 |
@@ -70,7 +70,7 @@ made here, so the table would compare two receivers and not the two signals.
 
 40 tries each, `c/lock_test`. It locked every time, and never on noise. It finds signals up to 150 Hz off tune; at 200 Hz it does not.
 
-## What comes out when there is no 1N signal
+## What comes out when there is no NORA signal
 
 | Input | Sound that comes out |
 |---|---|

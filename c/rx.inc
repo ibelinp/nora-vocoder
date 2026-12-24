@@ -1,5 +1,5 @@
-/* Mondrian receiver: streaming acquisition, tracking, equalizer, station ID.
- * Included by mondrian.c. */
+/* NORA receiver: streaming acquisition, tracking, equalizer, station ID.
+ * Included by nora.c. */
 
 #define RX_TAPS 65
 #define RX_CAP (40 * FRAME)       /* complex sample buffer */
@@ -36,7 +36,7 @@
 #endif
 #define PERIOD (2 * FRAME)
 #define ADV 4                     /* FFT window starts 0.5 ms early */
-#define ACQ_THRESHOLD MONDRIAN_SEARCH_THRESHOLD   /* pilot metric, peak over mean */
+#define ACQ_THRESHOLD NORA_SEARCH_THRESHOLD   /* pilot metric, peak over mean */
 #define LOST_FRAMES 12            /* frames of no signal before giving up */
 #define KAPPA ((NFFT / (float)NC) / 50.0f)
 #define ESN0_PER_SNR (3000.0f * NFFT / FS / NC)
@@ -79,16 +79,16 @@ typedef struct {
 
     float id_acc[ID_BLOCK];
     long id_n;
-    float data_hist[MONDRIAN_DATA_HIST];   /* newest soft bits of the slow data channel, as a ring */
-    float prof_now[MONDRIAN_IMPULSE_POINTS];   /* delay profile of the latest pilot alone */
-    float acq[MONDRIAN_SEARCH_POINTS];         /* last search: pilot correlation across one frame pair */
+    float data_hist[NORA_DATA_HIST];   /* newest soft bits of the slow data channel, as a ring */
+    float prof_now[NORA_IMPULSE_POINTS];   /* delay profile of the latest pilot alone */
+    float acq[NORA_SEARCH_POINTS];         /* last search: pilot correlation across one frame pair */
     long acq_serial;
     char call[12], grid[8];
     float scope[ND * NC * 2];     /* last frame's equalized symbols */
     float car_snr[NC];            /* per-carrier SNR, dB */
 } rx_t;
 
-static void rx_open(mondrian_t *m) {
+static void rx_open(nora_t *m) {
     rx_t *r = calloc(1, sizeof *r);
     m->rx = r;
     r->buf = malloc(sizeof(cpx) * RX_CAP);
@@ -107,15 +107,15 @@ static void rx_open(mondrian_t *m) {
         memcpy(F + K0, m->pilot[root], sizeof(cpx) * NC);
         fft_inv(&m->f160, F, r->ptime[root]);
     }
-    mondrian_rx_reset(m);
+    nora_rx_reset(m);
 }
 
-static void rx_close(mondrian_t *m) {
+static void rx_close(nora_t *m) {
     rx_t *r = m->rx;
     free(r->buf); free(r->metric); free(r);
 }
 
-void mondrian_rx_reset(mondrian_t *m) {
+void nora_rx_reset(nora_t *m) {
     rx_t *r = m->rx;
     memset(r->hist, 0, sizeof r->hist);
     r->base = 0; r->len = 0;
@@ -125,7 +125,7 @@ void mondrian_rx_reset(mondrian_t *m) {
     dec_reset(m);
 }
 
-void mondrian_rx_status(const mondrian_t *m, mondrian_status_t *st) {
+void nora_rx_status(const nora_t *m, nora_status_t *st) {
     const rx_t *r = m->rx;
     memset(st, 0, sizeof *st);
     st->sync = r->sync;
@@ -135,7 +135,7 @@ void mondrian_rx_status(const mondrian_t *m, mondrian_status_t *st) {
     memcpy(st->grid, r->grid, sizeof st->grid);
 }
 
-int mondrian_rx_scope(const mondrian_t *m, float *iq, float *carrier_snr_db) {
+int nora_rx_scope(const nora_t *m, float *iq, float *carrier_snr_db) {
     const rx_t *r = m->rx;
     if (!r->sync) return 0;
     if (iq) memcpy(iq, r->scope, sizeof r->scope);
@@ -143,24 +143,24 @@ int mondrian_rx_scope(const mondrian_t *m, float *iq, float *carrier_snr_db) {
     return ND * NC;
 }
 
-int mondrian_rx_impulse(const mondrian_t *m, float *power) {
+int nora_rx_impulse(const nora_t *m, float *power) {
     const rx_t *r = m->rx;
     if (!r->sync) return 0;
     memcpy(power, r->prof_now, sizeof r->prof_now);
-    return MONDRIAN_IMPULSE_POINTS;
+    return NORA_IMPULSE_POINTS;
 }
 
-long mondrian_rx_search(const mondrian_t *m, float *ratio) {
+long nora_rx_search(const nora_t *m, float *ratio) {
     const rx_t *r = m->rx;
     memcpy(ratio, r->acq, sizeof r->acq);
     return r->acq_serial;
 }
 
-long mondrian_rx_data(const mondrian_t *m, float *soft, int n) {
+long nora_rx_data(const nora_t *m, float *soft, int n) {
     const rx_t *r = m->rx;
-    if (n > MONDRIAN_DATA_HIST) n = MONDRIAN_DATA_HIST;
+    if (n > NORA_DATA_HIST) n = NORA_DATA_HIST;
     if (n > r->id_n) n = (int)r->id_n;
-    for (int i = 0; i < n; i++) soft[i] = r->data_hist[(r->id_n - n + i) % MONDRIAN_DATA_HIST];
+    for (int i = 0; i < n; i++) soft[i] = r->data_hist[(r->id_n - n + i) % NORA_DATA_HIST];
     return r->id_n;
 }
 
@@ -240,7 +240,7 @@ static long frame_gap(long a, long b) {
 }
 
 /* With probe set, a find is only noted in cand_fstart and cand_fo. */
-static int rx_acquire(mondrian_t *m, rx_t *r, int frames, float thresh, int probe) {
+static int rx_acquire(nora_t *m, rx_t *r, int frames, float thresh, int probe) {
     /* The long window leaves 240 ms after it for the frequency estimate; the
      * short ones, which only pass on a strong signal, use what they have. */
     int tail = frames == ACQ_FRAMES ? PERIOD : 0;
@@ -274,10 +274,10 @@ static int rx_acquire(mondrian_t *m, rx_t *r, int frames, float thresh, int prob
     int d = bestd, pk = 0; float peak = 0;
 #define MSUM(t) (M0[((t) - d + 2 * PERIOD) % PERIOD] + M1[((t) + FRAME + d + PERIOD) % PERIOD])
     for (int t = 0; t < PERIOD; t++) if (MSUM(t) > peak) { peak = MSUM(t); pk = t; }
-    if (!probe && getenv("MONDRIAN_DEBUG")) fprintf(stderr, "acq %d q %.2f d %d pk %d\n", frames, peak / (mean + 1e-20f), d, pk);
-    if (frames == ACQ_FRAMES) for (int i = 0; i < MONDRIAN_SEARCH_POINTS; i++) {       /* for a display: strongest point of each bin */
+    if (!probe && getenv("NORA_DEBUG")) fprintf(stderr, "acq %d q %.2f d %d pk %d\n", frames, peak / (mean + 1e-20f), d, pk);
+    if (frames == ACQ_FRAMES) for (int i = 0; i < NORA_SEARCH_POINTS; i++) {       /* for a display: strongest point of each bin */
         float b = 0;
-        for (int t = i * (PERIOD / MONDRIAN_SEARCH_POINTS); t < (i + 1) * (PERIOD / MONDRIAN_SEARCH_POINTS); t++)
+        for (int t = i * (PERIOD / NORA_SEARCH_POINTS); t < (i + 1) * (PERIOD / NORA_SEARCH_POINTS); t++)
             if (MSUM(t) > b) b = MSUM(t);
         r->acq[i] = b / (mean + 1e-20f);
     }
@@ -315,7 +315,7 @@ static int rx_acquire(mondrian_t *m, rx_t *r, int frames, float thresh, int prob
 }
 
 /* One OFDM symbol starting (prefix) at absolute sample s -> NC carriers. */
-static void rx_symbol(mondrian_t *m, rx_t *r, long s, cpx *Y) {
+static void rx_symbol(nora_t *m, rx_t *r, long s, cpx *Y) {
     cpx x[NFFT], F[NFFT];
     const cpx *y = r->buf + (s + NCP - ADV - r->base);
     double ph = r->nco_ph + 2 * M_PI * r->fo * (double)(s + NCP - ADV - r->nco_n) / FS;
@@ -332,7 +332,7 @@ static void rx_symbol(mondrian_t *m, rx_t *r, long s, cpx *Y) {
 }
 
 /* Pilot symbol -> smoothed channel estimate; updates noise and level. */
-static void rx_pilot(mondrian_t *m, rx_t *r, long s, int root, cpx *H, cpx *Hls) {
+static void rx_pilot(nora_t *m, rx_t *r, long s, int root, cpx *H, cpx *Hls) {
     cpx Y[NC], own[NC];
     if (!Hls) Hls = own;
     rx_symbol(m, r, s, Y);
@@ -479,7 +479,7 @@ static int rx_gate(rx_t *r, float now, float *out, int n) {
 #define CLEAR_DB -1.0f            /* carrier SNR, average over about 0.8 s */
 
 /* Process one frame (pilot, 4 data symbols, next pilot). Returns speech samples. */
-static int rx_frame(mondrian_t *m, rx_t *r, float *out) {
+static int rx_frame(nora_t *m, rx_t *r, float *out) {
     cpx Hn[NC], Hb[NC], Y[NC];
     int root = r->frame & 1, nout = 0;
     if (!r->have_prev) { rx_pilot(m, r, r->fstart, root, r->Hprev, 0); r->have_prev = 1; }
@@ -525,13 +525,13 @@ static int rx_frame(mondrian_t *m, rx_t *r, float *out) {
             float snr = p / s2;
             csi[i++] = log10f(snr < 1e-2f ? 1e-2f : snr > 1e4f ? 1e4f : snr);
         }
-        nout += mondrian_decode_frame(m, sym, csi, out + nout);
+        nout += nora_decode_frame(m, sym, csi, out + nout);
     }
     const int over = rx_gate(r, now, out, nout);
     for (int k = 0; k < NC; k++)
         r->car_snr[k] = 10.0f * log10f((Hn[k].re * Hn[k].re + Hn[k].im * Hn[k].im) / s2 + 1e-6f);
     for (int b = 0; b < NSLOT; b++) r->id_acc[(r->id_n + b) % ID_BLOCK] += llr[b];
-    for (int b = 0; b < NSLOT; b++) r->data_hist[(r->id_n + b) % MONDRIAN_DATA_HIST] = llr[b];
+    for (int b = 0; b < NSLOT; b++) r->data_hist[(r->id_n + b) % NORA_DATA_HIST] = llr[b];
     r->id_n += NSLOT;
     if (r->id_n >= ID_BLOCK && (r->id_n / NSLOT) % 10 == 0) id_try(r);
 
@@ -615,7 +615,7 @@ static int rx_frame(mondrian_t *m, rx_t *r, float *out) {
 /* While locked, the long window looks again about once a second. If it finds the
  * signal at another frequency or timing than the one being followed, twice
  * running and in the same place, move there. */
-static void rx_watch(mondrian_t *m, rx_t *r) {
+static void rx_watch(nora_t *m, rx_t *r) {
     if (r->silent < 6 || r->base + r->len < r->watch_at) { if (r->silent < 6) r->w_n = 0; return; }
     r->watch_at = r->base + r->len + 2 * FRAME;
     const long mine = r->fstart - (r->frame & 1) * FRAME;
@@ -624,13 +624,13 @@ static void rx_watch(mondrian_t *m, rx_t *r) {
     if (fabs(f - r->fo) < 4.0 && frame_gap(c, mine) <= 12) { r->w_n = 0; return; }
     if (r->w_n && frame_gap(c, r->w_fstart) <= 24 && fabs(f - r->w_fo) < 4.0) {
         long k = (r->fstart - c + PERIOD / 2) / PERIOD;
-        if (getenv("MONDRIAN_DEBUG")) fprintf(stderr, "watch: %.1f -> %.1f Hz, %ld samples\n", r->fo, f, frame_gap(c, mine));
+        if (getenv("NORA_DEBUG")) fprintf(stderr, "watch: %.1f -> %.1f Hz, %ld samples\n", r->fo, f, frame_gap(c, mine));
         rx_commit(r, c + k * PERIOD, f);
         dec_reset(m);
     } else { r->w_n = 1; r->w_fstart = c; r->w_fo = f; }
 }
 
-int mondrian_rx(mondrian_t *m, const float *modem, int n, float *out) {
+int nora_rx(nora_t *m, const float *modem, int n, float *out) {
     rx_t *r = m->rx;
     int nout = 0;
     while (n > 0) {
@@ -667,7 +667,7 @@ int mondrian_rx(mondrian_t *m, const float *modem, int n, float *out) {
             if (rx_acquire(m, r, 2, ACQ_T2, 1) && (frame_gap(r->cand_fstart, mine) > JUMP_TOL
                                                    || (frame_gap(r->cand_fstart, mine) > 8 && r->lost >= 2))) {
                 if (r->probe_n && frame_gap(r->cand_fstart, r->prev_cand) <= 8) {
-                    if (getenv("MONDRIAN_DEBUG")) fprintf(stderr, "jump %ld samples\n", frame_gap(r->cand_fstart, mine));
+                    if (getenv("NORA_DEBUG")) fprintf(stderr, "jump %ld samples\n", frame_gap(r->cand_fstart, mine));
                     rx_commit(r, r->cand_fstart, r->cand_fo);
                     r->verify_left = VERIFY_TRIES;
                     r->verify_at = r->cand_fstart + ACQ_FRAMES * FRAME + NFFT + PERIOD;
@@ -681,7 +681,7 @@ int mondrian_rx(mondrian_t *m, const float *modem, int n, float *out) {
                     if (fabs(r->cand_fo - r->fo) > 25.0) {
                         /* same signal, other frequency: restart on it at the frame now due */
                         long k = (r->fstart - r->cand_fstart + PERIOD / 2) / PERIOD;
-                        if (getenv("MONDRIAN_DEBUG")) fprintf(stderr, "retune %.1f -> %.1f Hz\n", r->fo, r->cand_fo);
+                        if (getenv("NORA_DEBUG")) fprintf(stderr, "retune %.1f -> %.1f Hz\n", r->fo, r->cand_fo);
                         rx_commit(r, r->cand_fstart + k * PERIOD, r->cand_fo);
                         dec_reset(m);
                     } else if (fabs(r->cand_fo - r->fo) > 2.0) {

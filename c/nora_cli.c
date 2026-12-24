@@ -1,8 +1,8 @@
-/* Mondrian 1N command line tool.
- *   mondrian_narrow tx WEIGHTS speech16k.wav modem8k.wav [CALLSIGN [GRID]]
- *   mondrian_narrow rx WEIGHTS modem8k.wav speech16k.wav
+/* NORA command line tool.
+ *   nora tx WEIGHTS speech16k.wav modem8k.wav [CALLSIGN [GRID]]
+ *   nora rx WEIGHTS modem8k.wav speech16k.wav
  * WAV files: 16-bit PCM mono. */
-#include "mondrian.h"
+#include "nora.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,40 +59,40 @@ static void write_wav(const char *path, const float *x, long n, int rate) {
 
 int main(int argc, char **argv) {
     if (argc < 5 || (strcmp(argv[1], "tx") && strcmp(argv[1], "rx"))) {
-        fprintf(stderr, "usage: mondrian_narrow tx WEIGHTS speech16k.wav modem8k.wav [CALLSIGN [GRID]]\n"
-                        "       mondrian_narrow rx WEIGHTS modem8k.wav speech16k.wav\n");
+        fprintf(stderr, "usage: nora tx WEIGHTS speech16k.wav modem8k.wav [CALLSIGN [GRID]]\n"
+                        "       nora rx WEIGHTS modem8k.wav speech16k.wav\n");
         return 1;
     }
-    mondrian_t *m = mondrian_open(argv[2]);
+    nora_t *m = nora_open(argv[2]);
     if (!m) { fprintf(stderr, "cannot load weights %s\n", argv[2]); return 1; }
     long n, no = 0;
     if (!strcmp(argv[1], "tx")) {
-        float *x = read_wav(argv[3], MONDRIAN_SPEECH_RATE, &n);
+        float *x = read_wav(argv[3], NORA_SPEECH_RATE, &n);
         float *y = malloc(sizeof(float) * (size_t)(n / 2 + 8192));
-        if (argc > 5 && mondrian_tx_set_id(m, argv[5], argc > 6 ? argv[6] : "")) { fprintf(stderr, "cannot encode callsign %s\n", argv[5]); return 1; }
-        no = mondrian_tx(m, x, (int)n, y);
-        no += mondrian_tx_end(m, y + no);
-        write_wav(argv[4], y, no, MONDRIAN_MODEM_RATE);
+        if (argc > 5 && nora_tx_set_id(m, argv[5], argc > 6 ? argv[6] : "")) { fprintf(stderr, "cannot encode callsign %s\n", argv[5]); return 1; }
+        no = nora_tx(m, x, (int)n, y);
+        no += nora_tx_end(m, y + no);
+        write_wav(argv[4], y, no, NORA_MODEM_RATE);
     } else {
-        float *x = read_wav(argv[3], MONDRIAN_MODEM_RATE, &n);
+        float *x = read_wav(argv[3], NORA_MODEM_RATE, &n);
         float *y = malloc(sizeof(float) * (size_t)(2 * n + 16384));
-        mondrian_status_t st;
+        nora_status_t st;
         int was = 0, nsnr = 0;
         double snr = 0;
         for (long i = 0; i < n; i += 960) {
-            no += mondrian_rx(m, x + i, (int)(n - i < 960 ? n - i : 960), y + no);
-            mondrian_rx_status(m, &st);
+            no += nora_rx(m, x + i, (int)(n - i < 960 ? n - i : 960), y + no);
+            nora_rx_status(m, &st);
             if (st.sync) { snr += st.snr_db; nsnr++; }
             if (st.sync != was) {
                 fprintf(stderr, "%7.2f s  %s  offset %+.1f Hz\n", i / 8000.0, st.sync ? "locked" : "lost", st.freq_offset);
                 was = st.sync;
             }
         }
-        mondrian_rx_status(m, &st);
+        nora_rx_status(m, &st);
         fprintf(stderr, "mean SNR while locked %.1f dB, last offset %+.1f Hz, station %s %s\n", nsnr ? snr / nsnr : -99.0, st.freq_offset,
                 st.callsign[0] ? st.callsign : "(none)", st.grid);
-        write_wav(argv[4], y, no, MONDRIAN_SPEECH_RATE);
+        write_wav(argv[4], y, no, NORA_SPEECH_RATE);
     }
-    mondrian_close(m);
+    nora_close(m);
     return 0;
 }

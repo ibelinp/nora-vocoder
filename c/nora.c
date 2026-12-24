@@ -1,5 +1,5 @@
-/* Mondrian: neural digital voice for HF radio. See mondrian.h. MIT license. */
-#include "mondrian.h"
+/* NORA: neural digital voice for HF radio. See nora.h. MIT license. */
+#include "nora.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -16,7 +16,7 @@
 #define NFFT 160
 #define NCP 32
 #define NSYM (NFFT + NCP)
-#define K0 16               /* narrow Mondrian: 29 carriers, 800 to 2200 Hz */
+#define K0 16               /* 29 carriers, 800 to 2200 Hz */
 #define NC 29
 #define ND 4
 #define NF (ND + 1)
@@ -182,7 +182,7 @@ static void block_step(block_t *b, float *x, float *scratch) {
 }
 
 /* ----------------------------------------------------------------- state */
-struct mondrian {
+struct nora {
     float *weights;
     int edim, en1, en2, ddim, ddim2, dn1, dn2, mult;   /* ddim at 33 frames/s, ddim2 at 100 */
     int big;                   /* the largest width */
@@ -220,7 +220,7 @@ struct mondrian {
     cpx pilot[2][NC], eoo[NC];  /* frame pilots; end-of-transmission symbol */
     float fir[TX_TAPS], firhist[TX_TAPS];
     float carry[NWIN];
-    float sbuf[MONDRIAN_SPEECH_FRAME];
+    float sbuf[NORA_SPEECH_FRAME];
     int sfill, tx_sym, tx_frame, id_on, id_pos;
     float id_bits[ID_BLOCK];
 
@@ -235,7 +235,7 @@ static int is_slot(int j, int k) {
 }
 
 /* ---------------------------------------------------------------- encoder */
-static void enc_reset(mondrian_t *m) {
+static void enc_reset(nora_t *m) {
     memset(m->abuf, 0, sizeof m->abuf);
     memset(m->fhist, 0, sizeof m->fhist);
     memset(m->prev_re, 0, sizeof m->prev_re); memset(m->prev_im, 0, sizeof m->prev_im);
@@ -243,7 +243,7 @@ static void enc_reset(mondrian_t *m) {
     for (int i = 0; i < m->en2; i++) memset(m->eb2[i].hist, 0, sizeof(float) * DWK * m->edim);
 }
 
-void mondrian_encode_frame(mondrian_t *m, const float *speech, float *sym) {
+void nora_encode_frame(nora_t *m, const float *speech, float *sym) {
     int d = m->edim;
     cpx tin[AWIN], tout[AWIN];
     float *x = m->scratch + 3 * (size_t)m->big * (m->mult + 2);
@@ -300,7 +300,7 @@ static float pitch_of(const float *s) {
 
 /* One hop of the harmonic source at pitch f0 (gliding from the previous
  * frame's pitch), then its windowed spectrum over the last 640 samples. */
-static void source_step(mondrian_t *m, float f0, cpx *E) {
+static void source_step(nora_t *m, float f0, cpx *E) {
     cpx tm[AWIN];
     float prev = m->src_prev < 0 ? f0 : m->src_prev;
     memmove(m->srcbuf, m->srcbuf + HOP, sizeof(float) * (AWIN - HOP));
@@ -324,7 +324,7 @@ static void source_step(mondrian_t *m, float f0, cpx *E) {
     fft_fwd(&m->f640, tm, E);
 }
 
-static void dec_reset(mondrian_t *m) {
+static void dec_reset(nora_t *m) {
     memset(m->srcbuf, 0, sizeof m->srcbuf);
     m->src_ph = 0; m->src_prev = -1; m->rng = 1;
     memset(m->dhist, 0, sizeof m->dhist);
@@ -334,7 +334,7 @@ static void dec_reset(mondrian_t *m) {
     for (int i = 0; i < m->dn2; i++) memset(m->db2[i].hist, 0, sizeof(float) * DWK * m->ddim2);
 }
 
-int mondrian_decode_frame(mondrian_t *m, const float *sym, const float *csi, float *out) {
+int nora_decode_frame(nora_t *m, const float *sym, const float *csi, float *out) {
     int d = m->ddim, d2 = m->ddim2, nout = 0;
     float *x = m->scratch + 3 * (size_t)m->big * (m->mult + 2);
     float *lat = x + m->big, *o = lat + m->big;
@@ -392,7 +392,7 @@ int mondrian_decode_frame(mondrian_t *m, const float *sym, const float *csi, flo
     return nout;
 }
 
-void mondrian_decoder_noise(mondrian_t *m, int on) { m->rng = on ? 1 : 0; }
+void nora_decoder_noise(nora_t *m, int on) { m->rng = on ? 1 : 0; }
 
 /* ------------------------------------------------------------ station ID */
 static const char A1[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -469,7 +469,7 @@ static int id_crc(const int8_t *bits, int n) {
 
 static int parity(int v) { int p = 0; while (v) { p ^= v & 1; v >>= 1; } return p; }
 
-int mondrian_tx_set_id(mondrian_t *m, const char *call, const char *grid) {
+int nora_tx_set_id(nora_t *m, const char *call, const char *grid) {
     m->id_on = 0;
     m->id_pos = 0;
     if (!call || !call[0]) return 0;
@@ -502,7 +502,7 @@ static double bessel_i0(double x) {
     return s;
 }
 
-static void tx_tables(mondrian_t *m) {
+static void tx_tables(nora_t *m) {
     for (int r = 0; r < 2; r++)
         for (int k = 0; k < NC; k++) {
             double ph = (r ? 1.0 : -1.0) * M_PI * k * (k + 1) / NC;
@@ -521,7 +521,7 @@ static void tx_tables(mondrian_t *m) {
     }
 }
 
-void mondrian_tx_reset(mondrian_t *m) {
+void nora_tx_reset(nora_t *m) {
     enc_reset(m);
     memset(m->firhist, 0, sizeof m->firhist);
     memset(m->carry, 0, sizeof m->carry);
@@ -537,7 +537,7 @@ static void normalize(cpx *X, int n) {
 }
 
 /* Unit power, then clip the envelope and drop the splatter, repeated. */
-static void shape(mondrian_t *m, cpx *X) {
+static void shape(nora_t *m, cpx *X) {
     cpx F[NBIG], x[NBIG];
     const float A = powf(10.0f, CLIP_DB / 20.0f), s = 1.0f / sqrtf((float)NC);
     normalize(X, NC);
@@ -557,7 +557,7 @@ static void shape(mondrian_t *m, cpx *X) {
 }
 
 /* One OFDM symbol -> 192 modem samples (prefix, taper, band-pass). */
-static int emit_symbol(mondrian_t *m, const cpx *X, float *out) {
+static int emit_symbol(nora_t *m, const cpx *X, float *out) {
     cpx F[NFFT], x[NFFT];
     float ext[NCP + NFFT + NWIN];
     const float s = 1.0f / sqrtf((float)NC);
@@ -580,7 +580,7 @@ static int emit_symbol(mondrian_t *m, const cpx *X, float *out) {
     return NSYM;
 }
 
-static int tx_latent(mondrian_t *m, const float *sym, float *out) {
+static int tx_latent(nora_t *m, const float *sym, float *out) {
     cpx X[NC], v[NV];
     int n = 0, j = m->tx_sym;
     if (j == 0) n += emit_symbol(m, m->pilot[m->tx_frame & 1], out);
@@ -599,16 +599,16 @@ static int tx_latent(mondrian_t *m, const float *sym, float *out) {
     return n;
 }
 
-int mondrian_tx(mondrian_t *m, const float *speech, int n, float *out) {
+int nora_tx(nora_t *m, const float *speech, int n, float *out) {
     int nout = 0;
     float sym[2 * NV];
     while (n > 0) {
-        int take_n = MONDRIAN_SPEECH_FRAME - m->sfill;
+        int take_n = NORA_SPEECH_FRAME - m->sfill;
         if (take_n > n) take_n = n;
         memcpy(m->sbuf + m->sfill, speech, sizeof(float) * (size_t)take_n);
         m->sfill += take_n; speech += take_n; n -= take_n;
-        if (m->sfill == MONDRIAN_SPEECH_FRAME) {
-            mondrian_encode_frame(m, m->sbuf, sym);
+        if (m->sfill == NORA_SPEECH_FRAME) {
+            nora_encode_frame(m, m->sbuf, sym);
             nout += tx_latent(m, sym, out + nout);
             m->sfill = 0;
         }
@@ -616,11 +616,11 @@ int mondrian_tx(mondrian_t *m, const float *speech, int n, float *out) {
     return nout;
 }
 
-int mondrian_tx_end(mondrian_t *m, float *out) {
+int nora_tx_end(nora_t *m, float *out) {
     int nout = 0;
-    float zero[MONDRIAN_SPEECH_FRAME] = {0};
-    if (m->sfill) nout += mondrian_tx(m, zero, MONDRIAN_SPEECH_FRAME - m->sfill, out);
-    while (m->tx_sym) nout += mondrian_tx(m, zero, MONDRIAN_SPEECH_FRAME, out + nout);
+    float zero[NORA_SPEECH_FRAME] = {0};
+    if (m->sfill) nout += nora_tx(m, zero, NORA_SPEECH_FRAME - m->sfill, out);
+    while (m->tx_sym) nout += nora_tx(m, zero, NORA_SPEECH_FRAME, out + nout);
     nout += emit_symbol(m, m->pilot[m->tx_frame & 1], out + nout);
     nout += emit_symbol(m, m->eoo, out + nout);       /* end marker, sent twice */
     nout += emit_symbol(m, m->eoo, out + nout);
@@ -661,12 +661,12 @@ static int read_tables(FILE *f, float *w, size_t n) {
     }
     return 1;
 }
-mondrian_t *mondrian_open(const char *path) {
+nora_t *nora_open(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
     int32_t hdr[9], d2 = 0, nc = 0;
     if (fread(hdr, 4, 9, f) != 9 || memcmp(hdr, "MDRN", 4) || hdr[1] != 6 || fread(&d2, 4, 1, f) != 1 || d2 < 1 || fread(&nc, 4, 1, f) != 1 || nc != NC) { fclose(f); return NULL; }
-    mondrian_t *m = calloc(1, sizeof *m);
+    nora_t *m = calloc(1, sizeof *m);
     m->edim = hdr[2]; m->en1 = hdr[3]; m->en2 = hdr[4];
     m->ddim = hdr[5]; m->dn1 = hdr[6]; m->dn2 = hdr[7]; m->mult = hdr[8];
     m->ddim2 = d2 ? d2 : m->ddim;
@@ -718,13 +718,13 @@ mondrian_t *mondrian_open(const char *path) {
     fft_init(&m->f640, AWIN);
     for (int i = 0; i < AWIN; i++) m->win[i] = (float)(0.5 - 0.5 * cos(2.0 * M_PI * i / AWIN));
     tx_tables(m);
-    mondrian_tx_reset(m);
+    nora_tx_reset(m);
     dec_reset(m);
     rx_open(m);
     return m;
 }
 
-void mondrian_close(mondrian_t *m) {
+void nora_close(nora_t *m) {
     if (!m) return;
     rx_close(m);
     for (int i = 0; i < m->en1; i++) free(m->eb1[i].hist);

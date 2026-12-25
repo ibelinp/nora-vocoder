@@ -69,6 +69,8 @@ are off tune.
 `nora_rx_status` gives lock, SNR in 3 kHz, tuning error, callsign and grid. The other calls in
 `nora.h` are for displays.
 
+To show your station on the live map of who is on the air, see [reporting.md](reporting.md).
+
 ## Example and tests
 
 `c/nora_cli.c` is a complete small program: files in, files out. `make -C c check` compares the library

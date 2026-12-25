@@ -94,6 +94,7 @@ v2/c/nora2 rx v2/weights/nora2.bin v2.wav out2.wav
 ```
 
 `v1.wav` and `v2.wav` are what goes into the radio. How to use them in a program: [V1](docs/using_nora.md), [V2](v2/docs/using_nora.md).
+To put your station on the [live map](https://hamdv.rfcake.com), report it as `NORAV1` or `NORAV2`: [how to report](docs/reporting.md).
 Please show them as "NORA V1" and "NORA V2", so that nobody waits for an answer from a station that cannot hear them.
 
 ## Versions

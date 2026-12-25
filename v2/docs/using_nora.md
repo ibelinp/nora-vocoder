@@ -63,6 +63,8 @@ A receive filter of about 1.2 kHz, centered on 1500 Hz, keeps out neighbors. Lea
 
 `nora2_rx_status` gives lock, SNR in 3 kHz, tuning error, callsign and grid.
 
+To show your station on the live map of who is on the air, see [reporting.md](../../docs/reporting.md).
+
 ## Example and tests
 
 `c/nora2_cli.c` is a complete small program: files in, files out. `make -C c check` compares the library

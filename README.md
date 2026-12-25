@@ -62,6 +62,9 @@ How far off tune a signal may be and still be decoded. **NORA locks by itself up
 
 ![Transmit spectrum](v2/docs/spectrum.png)
 
+The signals as they go to the radio, before its own filter. NORA V2 and RADE V2 are equally wide where nearly all the power is, but **NORA V2 falls off steeply at the edges**.
+RADE V2 has low skirts, 25 to 30 dB down, from 300 to 2700 Hz. They hold about 0.4% of its power, which a close neighbor may notice on a strong signal.
+
 In a blind test over eight simulated signals the author found NORA V2 more natural and easier to understand than RADE V2 in **all eight**.
 That is one listener, who made NORA; [the details](v2/docs/results.md#blind-listening). Judge for yourself:
 

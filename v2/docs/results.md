@@ -153,6 +153,20 @@ The method undercounts long gaps, for both alike: in a test with 20% of the spee
 
 40 tries each, `c/lock_test`. It locked every time, and never on noise. It finds signals up to 150 Hz off tune.
 
+## Width on the air
+
+![Transmit spectrum](spectrum.png)
+
+| | 99% of the power | 99.9% of the power |
+|---|---|---|
+| Mondrian | 2.29 kHz | 2.38 kHz |
+| NORA V1 | 1.42 kHz | 1.52 kHz |
+| **NORA V2** | **0.80 kHz** | **0.87 kHz** |
+| RADE V2 | 0.82 kHz | 1.62 kHz |
+
+Mean of six talkers, straight from each transmitter, before the radio. RADE V2 is FreeDV's C library with its transmit filter on, as it comes. That filter passes 300 to 2700 Hz, so the skirts stay.
+An overdriven transmitter widens any of these signals.
+
 ## Capture range
 
 ![How far off tune each receiver still decodes](tuning.png)

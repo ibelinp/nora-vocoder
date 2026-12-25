@@ -10,8 +10,8 @@ is 8 kHz mono float: ordinary audio, into and out of an SSB radio.
 
 ## Adding it
 
-- Add `c/nora.c`, `c/nora.h` and `c/rx.inc`. Only `nora.c` is compiled; it
-  includes `rx.inc`.
+- Add `c/nora.c`, `c/nora.h`, `c/rx.inc` and `c/notch.inc`. Only `nora.c` is compiled; it
+  includes the two `.inc` files.
 - Compile with `-O3 -ffast-math`, in debug builds too: without optimization it is
   several times slower.
 - Ship `weights/nora.bin` with your program and give its path to `nora_open`, which
@@ -21,7 +21,7 @@ is 8 kHz mono float: ordinary audio, into and out of an SSB radio.
 
 Every function here starts with `nora_` and every constant with `NORA_`, so the library links next to the one of
 [Mondrian](https://github.com/ibelinp/mondrian-vocoder) without clashes. The calls are the same in both. Each has a file
-`rx.inc`, so keep them in separate folders.
+`rx.inc` and `notch.inc`, so keep them in separate folders.
 
 A receiver only hears its own signal. To listen for both modes, run both receivers on the same audio.
 

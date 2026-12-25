@@ -181,6 +181,20 @@ An overdriven transmitter widens any of these signals.
 Measured at 10 dB without fading, four overs of 12 s at each offset, in both directions. At -4 dB, tried in steps of 25 Hz, both NORAs still decoded at every offset up to 150 Hz; V1 lost up to 13% of the speech at the edges, V2 1% at most.
 RADE V2 has an indicator that says which way to tune. The limit is in its design: it measures the tuning to within half its carrier spacing, 31 Hz.
 
+## A carrier on top
+
+A steady carrier on top of the signal, as often heard on HF. Speech lost, by the carrier's strength against the signal:
+
+| | none | -5 dB | equal | +5 dB | +10 dB |
+|---|---|---|---|---|---|
+| NORA V1 | 0.6% | 0.6% | 0.6% | 2.0% | 2.3% |
+| **NORA V2** | **0.1%** | **0.1%** | **0.2%** | **0.1%** | **0.2%** |
+| RADE V2 | 1.8% | 2.0% | 35% | 45% | 46% |
+
+8 dB SNR, no fading, four overs of 20 s, the carrier at a different place in the band in each and starting after the over does.
+Both NORA receivers look for steady lines and subtract them. Without that V1 would lose 62% and V2 24% at +10 dB.
+It takes them up to about half a second to be sure of a line, so Morse code on top is removed only in part: with a keyed carrier 3 dB stronger than the signal both lose about 8%.
+
 ## What comes out when there is no NORA V2 signal
 
 | Input | Sound that comes out |

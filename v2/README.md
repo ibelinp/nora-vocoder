@@ -75,6 +75,7 @@ simulated HF channel.
 | Callsign | in pauses of the voice and at the end of the over; no carrier is set aside for it |
 | Peak-to-average power | 3.5 dB |
 | Tuning | finds a signal up to 150 Hz off tune |
+| Carriers on top | finds and removes up to four steady ones |
 | Lock | usually about 0.5 s, down to -8 dB |
 
 The full specification is in [docs/waveform.md](docs/waveform.md).
@@ -92,7 +93,7 @@ f0582a627f22b99bd21629b6e9443be68f3c33dcb920acb25cd5d50af082ffe6  weights/nora2.
 
 | Path | What |
 |---|---|
-| `c/` | the library (`nora2.h`, `nora2.c`, `rx.inc`, `tables.h`), a command-line tool, tests, a simulated HF channel |
+| `c/` | the library (`nora2.h`, `nora2.c`, `rx.inc`, `notch.inc`, `tables.h`), a command-line tool, tests, a simulated HF channel |
 | `weights/nora2.bin` | the trained networks, 8-bit |
 | `docs/` | how to use the library, the signal, the results, listening samples |
 

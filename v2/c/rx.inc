@@ -35,6 +35,8 @@ static const double SNRS[6] = {-3, 1, 5, 10, 16, 24}, SPREADS[4] = {0.1, 0.5, 1.
 enum { VOICE, CALL, OVER };
 enum { NDF = 57, NDT = 29 };      /* shifts tried: tuning +-14 Hz in 0.5, start +-7 ms in 0.5 */
 
+#include "notch.inc"
+
 /* Likelihood of n pilots under a channel model of low rank: (|v|^2 - |W v|^2) / z + logdet. */
 typedef struct { int n, r; float z, ld; cpx *W; } gauss_t;
 typedef struct { int n; float *ld, *n0; cpx *A, *Ri; float *ev; } est_t;   /* A: NCELL x n, Ri: n x n, ev: NCELL, a mode */
@@ -64,6 +66,7 @@ typedef struct {
     float g[NDF * NDT], sorted[NDF * NDT], tots[NDF * NDT], S[NTUNE * PAIR], T[NTUNE * PAIR];   /* working space */
     cpx part[8][16 * NPIL];
     uint8_t from[3 * ID_K][64];
+    notch_t notch;
 } rx_t;
 
 static cpx cmul(cpx a, cpx b) { cpx r = {a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re}; return r; }
@@ -256,7 +259,7 @@ static void rx_close(nora2_t *m) {
 
 void nora2_rx_reset(nora2_t *m) {
     rx_t *x = m->rx;
-    memset(x->raw, 0, sizeof x->raw);
+    memset(x->raw, 0, sizeof x->raw); memset(&x->notch, 0, sizeof x->notch);
     memset(x->M, 0, sizeof(float) * NTUNE * MCAP); memset(x->B, 0, sizeof(float) * NTUNE * MCAP);
     x->base = x->n = x->b0 = x->nb2 = x->corr = 0; x->m0 = -MCAP / 2;
     x->on = 0; x->dead = 0; x->silent = 1 << 20;
@@ -680,7 +683,7 @@ int nora2_rx(nora2_t *m, const float *in, int n, float *out) {
             memmove(x->ya, x->ya + d, sizeof(cpx) * (size_t)(CAP - d)); memmove(x->yb, x->yb + d, sizeof(cpx) * (size_t)(CAP - d)); x->base += d;
             memmove(x->b, x->b + k, sizeof(cpx) * (size_t)(x->nb2 - k)); x->b0 += k; x->nb2 -= k;
         }
-        memmove(x->raw, x->raw + 1, sizeof(float) * 2 * H1); x->raw[2 * H1] = in[i];
+        memmove(x->raw, x->raw + 1, sizeof(float) * 2 * H1); x->raw[2 * H1] = notch(&x->notch, in[i]);
         float re = 0, im = 0;
         for (int k = 0; k <= 2 * H1; k++) { re += x->raw[k] * x->f1[2 * H1 - k].re; im += x->raw[k] * x->f1[2 * H1 - k].im; }
         long p = x->n - x->base;

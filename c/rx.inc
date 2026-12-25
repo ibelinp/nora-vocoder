@@ -36,6 +36,8 @@
 #define WIDE_NC 47                /* the wide Mondrian signal, see rx_wide() */
 #define WIDE_K0 7
 
+#include "notch.inc"
+
 typedef struct {
     cpx fir[RX_TAPS];
     float hist[RX_TAPS];
@@ -82,6 +84,7 @@ typedef struct {
     char call[12], grid[8];
     float scope[ND * NC * 2];     /* last frame's equalized symbols */
     float car_snr[NC];            /* per-carrier SNR, dB */
+    notch_t notch;
 } rx_t;
 
 static void rx_open(nora_t *m) {
@@ -119,7 +122,7 @@ static void rx_close(nora_t *m) {
 
 void nora_rx_reset(nora_t *m) {
     rx_t *r = m->rx;
-    memset(r->hist, 0, sizeof r->hist);
+    memset(r->hist, 0, sizeof r->hist); memset(&r->notch, 0, sizeof r->notch);
     r->base = 0; r->len = 0;
     r->sync = 0; r->lost = 0; r->last_search = 0; r->fresh = 0; r->searches = 0; r->last_probe = 0; r->probe_n = 0; r->verify_left = 0;
     r->id_n = 0; memset(r->id_acc, 0, sizeof r->id_acc);
@@ -671,7 +674,7 @@ int nora_rx(nora_t *m, const float *modem, int n, float *out) {
         }
         for (int i = 0; i < chunk; i++) {
             memmove(r->hist, r->hist + 1, sizeof(float) * (RX_TAPS - 1));
-            r->hist[RX_TAPS - 1] = modem[i];
+            r->hist[RX_TAPS - 1] = notch(&r->notch, modem[i]);
             float sr = 0, si = 0;
             for (int k = 0; k < RX_TAPS; k++) {       /* convolution: newest sample meets tap 0 */
                 sr += r->fir[RX_TAPS - 1 - k].re * r->hist[k]; si += r->fir[RX_TAPS - 1 - k].im * r->hist[k];

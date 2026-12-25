@@ -60,6 +60,8 @@ How much speech drops out during 50-second overs. V2 loses the least. When the t
 
 How far off tune a signal may be and still be decoded. **NORA locks by itself up to 150 Hz off**, five times as far as RADE V2, also on weak signals.
 
+A steady carrier on top of the signal is found and removed by both receivers: in simulation, one 10 dB stronger than the signal costs V1 about 2% of the speech and V2 under 1%. [The numbers](v2/docs/results.md#a-carrier-on-top).
+
 ![Transmit spectrum](v2/docs/spectrum.png)
 
 The signals as they go to the radio, before its own filter. NORA V2 and RADE V2 are equally wide where nearly all the power is, but **NORA V2 falls off steeply at the edges**.

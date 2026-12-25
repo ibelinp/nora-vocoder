@@ -8,7 +8,7 @@ named "NORA V2".
 
 ## Adding it
 
-- Add `c/nora2.c`, `c/nora2.h`, `c/rx.inc` and `c/tables.h`. Only `nora2.c` is compiled; it
+- Add `c/nora2.c`, `c/nora2.h`, `c/rx.inc`, `c/notch.inc` and `c/tables.h`. Only `nora2.c` is compiled; it
   includes the other two.
 - Compile with `-O3 -ffast-math`, in debug builds too: without optimization it is
   several times slower.
@@ -19,7 +19,7 @@ named "NORA V2".
 
 Every function here starts with `nora2_` and every constant with `NORA2_`, so the library links next to those of NORA V1 and
 [Mondrian](https://github.com/ibelinp/mondrian-vocoder) without clashes. Each has a file
-`rx.inc`, so keep them in separate folders. A receiver only hears its own signal. To listen for V1 and V2, run both receivers on the same audio and play
+`rx.inc` and `notch.inc`, so keep them in separate folders. A receiver only hears its own signal. To listen for V1 and V2, run both receivers on the same audio and play
 the one that locked first until it lets go: V2 can give a short stray sound on a V1 signal, up to 0.6 seconds a minute.
 
 ## Rules
@@ -57,7 +57,7 @@ Into the radio:
    does not clip. `out` needs room for `NORA2_RX_MAX_OUT(n)` samples.
 2. It returns 0 while there is no signal. It finds one by itself up to 150 Hz off tune, as long as the
    radio's filter passes all of it.
-3. Play what comes out as it is. Turn off noise reduction, noise blanker and notch in the radio.
+3. Play what comes out as it is. Turn off noise reduction, noise blanker and notch in the radio. The receiver removes steady carriers by itself.
 
 A receive filter of about 1.2 kHz, centered on 1500 Hz, keeps out neighbors. Leave more if stations are off tune.
 

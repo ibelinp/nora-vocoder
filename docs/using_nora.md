@@ -1,16 +1,18 @@
-# Using NORA in your own program
+# Using NORA V1 in your own program
+
+NORA here means V1. For V2 see [its own page](../v2/docs/using_nora.md).
 
 Everything is in `c/nora.h`. Speech is 16 kHz mono float within +/-1. The radio side
 is 8 kHz mono float: ordinary audio, into and out of an SSB radio.
 
 **It does not work with Mondrian or Mondrian Lite on the air.** Offer it as a separate mode named
-"NORA".
+"NORA V1".
 
 ## Adding it
 
 - Add `c/nora.c`, `c/nora.h` and `c/rx.inc`. Only `nora.c` is compiled; it
   includes `rx.inc`.
-- Compile with `-O3 -ffast-math`, in debug builds too: without optimisation it is
+- Compile with `-O3 -ffast-math`, in debug builds too: without optimization it is
   several times slower.
 - Ship `weights/nora.bin` with your program and give its path to `nora_open`, which
   returns NULL if it cannot read it. The weights files of Mondrian and Lite are refused.
@@ -46,7 +48,7 @@ A receiver only hears its own signal. To listen for both modes, run both receive
 Into the radio:
 
 - Upper sideband. The signal is at 800 to 2200 Hz, so the filter must pass about 650 to 2350 Hz: at
-  least 1.7 kHz wide and centred on 1500 Hz.
+  least 1.7 kHz wide and centered on 1500 Hz.
 - **Turn off the speech processor, equalizer and noise reduction.** Use the data mode if the
   radio has one.
 - Set the level so that the ALC does not move. The signal's peaks are about 3 dB above its
@@ -61,7 +63,7 @@ Into the radio:
    radio's filter passes all of it.
 3. Play what comes out as it is. Turn off noise reduction, noise blanker and notch in the radio.
 
-A receive filter of 1.7 to 1.8 kHz keeps out neighbours the narrow signal makes room for. Leave more if stations
+A receive filter of 1.7 to 1.8 kHz keeps out neighbors the narrow signal makes room for. Leave more if stations
 are off tune.
 
 `nora_rx_status` gives lock, SNR in 3 kHz, tuning error, callsign and grid. The other calls in

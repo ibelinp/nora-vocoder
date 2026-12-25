@@ -34,7 +34,7 @@ n = nora2_rx(m, modem, count, speech);           /* 0 while there is no signal *
 nora2_rx_status(m, &status);                     /* lock, SNR, tuning, callsign */
 ```
 
-Compile `c/nora2.c` with `-O3 -ffast-math` and link the maths library. The calls are the same as in V1 with other names, but
+Compile `c/nora2.c` with `-O3 -ffast-math` and link the math library. The calls are the same as in V1 with other names, but
 `nora2_tx_end` and `nora2_rx` need larger buffers. Those, threads and radio settings are in [docs/using_nora.md](docs/using_nora.md).
 
 | One core of an Apple M5 Max | |
@@ -75,7 +75,7 @@ simulated HF channel.
 | Callsign | in pauses of the voice and at the end of the over; no carrier is set aside for it |
 | Peak-to-average power | 3.5 dB |
 | Tuning | finds a signal up to 150 Hz off tune |
-| Lock | about 0.5 s, down to -8 dB |
+| Lock | usually about 0.5 s, down to -8 dB |
 
 The full specification is in [docs/waveform.md](docs/waveform.md).
 

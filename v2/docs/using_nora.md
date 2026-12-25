@@ -10,7 +10,7 @@ named "NORA V2".
 
 - Add `c/nora2.c`, `c/nora2.h`, `c/rx.inc` and `c/tables.h`. Only `nora2.c` is compiled; it
   includes the other two.
-- Compile with `-O3 -ffast-math`, in debug builds too: without optimisation it is
+- Compile with `-O3 -ffast-math`, in debug builds too: without optimization it is
   several times slower.
 - Ship `weights/nora2.bin` with your program and give its path to `nora2_open`, which
   returns NULL if it cannot read it. Other weights files are refused.
@@ -59,7 +59,7 @@ Into the radio:
    radio's filter passes all of it.
 3. Play what comes out as it is. Turn off noise reduction, noise blanker and notch in the radio.
 
-A receive filter of about 1.2 kHz, centred on 1500 Hz, keeps out neighbours. Leave more if stations are off tune.
+A receive filter of about 1.2 kHz, centered on 1500 Hz, keeps out neighbors. Leave more if stations are off tune.
 
 `nora2_rx_status` gives lock, SNR in 3 kHz, tuning error, callsign and grid.
 

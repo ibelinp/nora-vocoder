@@ -1,4 +1,6 @@
-# Results
+# Results of NORA V1
+
+NORA here means V1. Newer measurements of V1, V2, Mondrian and RADE V2 together are in [the results of V2](../v2/docs/results.md).
 
 Everything measured here comes from a channel simulator, and none of it replaces listening or
 testing on the air. SNR is in 3 kHz, every signal has the same average power, and each is received 20 Hz off tune.
@@ -97,5 +99,5 @@ The C library from the command line on one core of an Apple M5 Max, 50 s of spee
 
 - Real ionospheres, radios, interference and operators are not in the simulator. It has been used on the air, but nothing was measured there.
 - There has been no formal listening test, and PESQ was not made for neural voices.
-- Interference from neighbouring signals was not simulated, although a crowded band is one of the
+- Interference from neighboring signals was not simulated, although a crowded band is one of the
   reasons to try a narrower signal.

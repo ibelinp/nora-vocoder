@@ -1,4 +1,6 @@
-# NORA waveform specification (experimental)
+# NORA V1 waveform specification (experimental)
+
+NORA here means V1. The signal of V2 is a different one, see [its own page](../v2/docs/waveform.md).
 
 This describes the signal on the air. It has the structure of
 [Mondrian's](https://github.com/ibelinp/mondrian-vocoder/blob/main/docs/waveform.md) with fewer carriers,

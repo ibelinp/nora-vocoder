@@ -26,9 +26,9 @@ last 0.5 s are not counted.
 | -6 dB | 1.29 | 1.26 | **1.41** | 1.31 | +0.10 ± 0.07 |
 | -8 dB | 1.17 | 1.16 | **1.24** | 1.33 | -0.09 ± 0.29 |
 | 20 dB fading | 2.18 | 1.90 | **1.93** | 1.93 | -0.01 ± 0.13 |
-| 10 dB fading | 2.05 | 1.81 | **1.86** | 1.85 | +0.00 ± 0.12 |
+| 10 dB fading | 2.05 | 1.81 | **1.86** | 1.85 | 0.00 ± 0.12 |
 | 6 dB fading | 1.95 | 1.71 | **1.70** | 1.78 | -0.08 ± 0.12 |
-| 3 dB fading | 1.79 | 1.56 | **1.64** | 1.64 | -0.00 ± 0.10 |
+| 3 dB fading | 1.79 | 1.56 | **1.64** | 1.64 | 0.00 ± 0.10 |
 | 0 dB fading | 1.53 | 1.41 | **1.49** | 1.48 | +0.01 ± 0.11 |
 | -2 dB fading | 1.37 | 1.30 | **1.39** | 1.36 | +0.02 ± 0.08 |
 | -4 dB fading | 1.20 | 1.21 | **1.27** | 1.27 | +0.01 ± 0.06 |
@@ -98,7 +98,7 @@ earlier in its training than the one published here.
 | Training step 80,000 | 8 | 2 / 0 | 6 / 0 | 0 / 8 |
 
 The two NORAs were close, and some signals were hard to tell apart.
-In one signal of the second test NORA V1 had locked 50 Hz off, and all three were given other noise there before the test. 
+In one signal of the second test NORA V1 had locked 50 Hz off, and all three were given other noise there before the test.
 The version published here was then compared with NORA V1 and with an earlier version of itself (a blend of two training steps), without RADE V2:
 
 | Signals | NORA V2 best / worst | NORA V1 best / worst | Earlier version best / worst | Worst: can't tell |
@@ -138,7 +138,7 @@ Twelve overs of 50 seconds, 20 Hz off tune. Lost means more than 15 dB too quiet
 | -3 dB fast, 4 ms | 10.4% | 5.5% | **2.0%** | 19.9% | -17.9 ± 2.8 |
 
 This counts whether sound comes out, not whether it is understood: V2's decoder fills in where it receives nothing.
-The method undercounts long gaps, for both alike: in a test with 20% of the speech cut out it found 13%.
+The method undercounts long gaps, for all alike: in a test with 20% of the speech cut out it found 13%.
 
 ## Finding the signal
 
@@ -196,5 +196,5 @@ The other way round, V1's receiver gave no sound on a V2 signal. Six overs of 50
 
 - Real ionospheres, radios, interference and operators are not in the simulator, and it has not been used on the air.
 - There has been no formal listening test with several listeners, and PESQ was not made for neural voices.
-- Interference from neighbouring signals was not simulated, although a crowded band is one of the
+- Interference from neighboring signals was not simulated, although a crowded band is one of the
   reasons to use a narrow signal.

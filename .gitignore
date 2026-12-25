@@ -5,3 +5,8 @@ c/test_nora
 c/latency_test
 c/lock_test
 c/rekey_test
+v2/c/nora2
+v2/c/test_nora2
+v2/c/latency_test
+v2/c/lock_test
+v2/c/rekey_test

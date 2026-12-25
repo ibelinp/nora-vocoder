@@ -56,6 +56,10 @@ Wideband PESQ, mean of 24 clips. Mondrian is best on good signals: if you have t
 
 How much speech drops out during 50-second overs. V2 loses the least. When the two paths are 4 ms apart, RADE V2 loses about a tenth of the speech even on good signals, the other three do not. All the numbers, and what they do not say, are in [v2/docs/results.md](v2/docs/results.md).
 
+![How far off tune each receiver still decodes](v2/docs/tuning.png)
+
+How far off tune a signal may be and still be decoded. **NORA locks by itself up to 150 Hz off**, five times as far as RADE V2, also on weak signals.
+
 ![Transmit spectrum](v2/docs/spectrum.png)
 
 In a blind test over eight simulated signals the author found NORA V2 more natural and easier to understand than RADE V2 in **all eight**.
@@ -89,9 +93,9 @@ v2/c/nora2 rx v2/weights/nora2.bin v2.wav out2.wav
 `v1.wav` and `v2.wav` are what goes into the radio. How to use them in a program: [V1](docs/using_nora.md), [V2](v2/docs/using_nora.md).
 Please show them as "NORA V1" and "NORA V2", so that nobody waits for an answer from a station that cannot hear them.
 
-## It may change
+## Versions
 
-This is an experiment. The signals and the weights may change without staying compatible.
+V1 and V2 stay as they are: their signals and weights will not change. Anything new that does not work with them on the air gets a new number.
 
 ## Credits
 
@@ -112,3 +116,5 @@ S. Franke and W. Somerville). The training speech is LibriSpeech, the CSTR VCTK 
 The code and the weights are MIT, see [LICENSE](LICENSE). The voice recordings in `example`,
 `testdata` and `docs/audio` are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); who made
 them and what was changed is in [example](example/README.md), [docs/audio](docs/audio/README.md) and [v2/docs/audio](v2/docs/audio/README.md).
+
+If you use NORA in your program, please mention NORA by Pieter Ibelings (N4IP).

@@ -79,9 +79,9 @@ simulated HF channel.
 
 The full specification is in [docs/waveform.md](docs/waveform.md).
 
-## It may change
+## Version
 
-This is an experiment. The signal and the weights may change again without staying compatible. If you build on it, note which weights file you used:
+V2 stays as it is: a new signal or new weights that do not work with it get a new number. These are the weights of V2:
 
 ```
 f0582a627f22b99bd21629b6e9443be68f3c33dcb920acb25cd5d50af082ffe6  weights/nora2.bin, 25 December 2026

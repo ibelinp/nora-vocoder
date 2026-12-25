@@ -153,6 +153,20 @@ The method undercounts long gaps, for both alike: in a test with 20% of the spee
 
 40 tries each, `c/lock_test`. It locked every time, and never on noise. It finds signals up to 150 Hz off tune.
 
+## Capture range
+
+![How far off tune each receiver still decodes](tuning.png)
+
+| | Decodes when off tune by up to |
+|---|---|
+| Mondrian | 225 Hz |
+| NORA V1 | 150 Hz |
+| **NORA V2** | **150 Hz** |
+| RADE V2 | 30 Hz |
+
+Measured at 10 dB without fading, four overs of 12 s at each offset, in both directions. At -4 dB, tried in steps of 25 Hz, both NORAs still decoded at every offset up to 150 Hz; V1 lost up to 13% of the speech at the edges, V2 1% at most.
+RADE V2 has an indicator that says which way to tune. The limit is in its design: it measures the tuning to within half its carrier spacing, 31 Hz.
+
 ## What comes out when there is no NORA V2 signal
 
 | Input | Sound that comes out |

@@ -99,6 +99,9 @@ v2/c/nora2 rx v2/weights/nora2.bin v2.wav out2.wav
 To put your station on the [live map](https://hamdv.rfcake.com), report it as `NORAV1` or `NORAV2`: [how to report](docs/reporting.md).
 Please show them as "NORA V1" and "NORA V2", so that nobody waits for an answer from a station that cannot hear them.
 
+For trying a receiver there is a [test recording](https://github.com/ibelinp/nora-vocoder/releases/tag/test-recording-1): two minutes of a simulated band with NORA V1, NORA V2, Mondrian, RADE V2 and SSB
+in one 192 kHz IQ file, with fading, drift, static and a carrier.
+
 ## Versions
 
 V1 and V2 stay as they are: their signals and weights will not change. Anything new that does not work with them on the air gets a new number.

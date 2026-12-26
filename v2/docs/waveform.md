@@ -1,4 +1,4 @@
-# NORA V2 waveform specification (experimental)
+# NORA V2 waveform specification
 
 This describes the signal of NORA V2 as of 25 December 2026. **It is not compatible with NORA V1 (1.4 kHz wide)
 or with Mondrian.** Everything here is fixed by the transmitter; the voice cells hold continuous values

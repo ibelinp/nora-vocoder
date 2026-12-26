@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner_both.png" alt="NORA: Narrow OFDM Radio Autoencoder. Neural digital voice for HF radio, in 0.8 or 1.4 kHz."></p>
+<p align="center"><img src="docs/banner_both.png" alt="NORA: Narrow OFDM Radio Autoencoder. Neural digital voice for HF radio, in 0.8 or 1.4 kHz. By N4IP."></p>
 
 <p align="center"><img alt="Experimental" src="https://img.shields.io/badge/status-experimental-d3261d?style=flat-square&labelColor=14130f"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-cdc9be?style=flat-square&labelColor=14130f"> <img alt="Plain C99" src="https://img.shields.io/badge/plain-C99-1c4a9c?style=flat-square&labelColor=14130f"> <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-f2c61b?style=flat-square&labelColor=14130f"></p>
 

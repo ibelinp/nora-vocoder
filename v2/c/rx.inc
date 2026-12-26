@@ -63,6 +63,7 @@ typedef struct {
     float sm[NMODE], so[7], sd[13], q, lev; int mode;
     float acc[108], e2, soft; int bad; double dead;      /* audio before this is not searched again */
     float bestq; long silent;
+    float blk, was; long fresh;   /* power of this block of input and the one before; where the audio last came back from silence */
     char call[12], grid[8];
     nora2_status_t stat;
     float g[NDF * NDT], sorted[NDF * NDT], tots[NDF * NDT], S[NTUNE * PAIR], T[NTUNE * PAIR];   /* working space */
@@ -264,7 +265,7 @@ void nora2_rx_reset(nora2_t *m) {
     memset(x->raw, 0, sizeof x->raw); memset(&x->notch, 0, sizeof x->notch);
     memset(x->M, 0, sizeof(float) * NTUNE * MCAP); memset(x->B, 0, sizeof(float) * NTUNE * MCAP);
     x->base = x->n = x->b0 = x->nb2 = x->corr = 0; x->m0 = -MCAP / 2;
-    x->on = 0; x->dead = 0; x->silent = 1 << 20;
+    x->on = 0; x->dead = 0; x->silent = 1 << 20; x->blk = x->was = 0; x->fresh = 0;
     memset(&x->stat, 0, sizeof x->stat);
     dec_reset(m);
 }
@@ -350,7 +351,7 @@ static found_t check(rx_t *x, long t0, double near, int w) {
     for (int order = 0; order < 2; order++) {
         long t = t0 + order * FRAME;
         if (t + (long)ns * NSYM + 100 > x->n) t -= 2 * FRAME;
-        if (t - 100 < x->base) continue;
+        if (t - 100 < x->base || t + 240 < x->fresh) continue;   /* half silence, half noise looks like a station that has just come on */
         float gm = 0;
         for (int j = 0; j < NDT; j++) {
             cpx c; float p;
@@ -577,6 +578,17 @@ static void unpack_word(rx_t *x) {                             /* Viterbi, tail-
     unpack_call(c, x->call); unpack_grid(g, x->grid);
 }
 
+/* The SNR between the steps of SNRS: top of the parabola through the best score and its neighbours. Shown to the user, nothing else hangs on it. */
+static float level(const float *sm) {
+    double p[6]; int b = 0;
+    for (int i = 0; i < 6; i++) { p[i] = sm[4 * i]; for (int k = 1; k < 4; k++) if (sm[4 * i + k] > p[i]) p[i] = sm[4 * i + k]; if (p[i] > p[b]) b = i; }
+    int c = b < 1 ? 1 : b > 4 ? 4 : b;
+    double x0 = SNRS[c - 1], x1 = SNRS[c], x2 = SNRS[c + 1], u = (p[c] - p[c - 1]) / (x1 - x0), v = (p[c + 1] - p[c]) / (x2 - x1), q = (v - u) / (x2 - x0);
+    if (q > -1e-6) return (float)SNRS[b];
+    double t = (x0 + x1) / 2 - u / (2 * q), lo = b ? SNRS[b - 1] : SNRS[0] - 4, hi = b < 5 ? SNRS[b + 1] : SNRS[5];
+    return (float)(t < lo ? lo : t > hi ? hi : t);
+}
+
 /* One frame. Returns the speech samples written, -1 when it needs more audio. The voice is that of the frame before. */
 static int follow(nora2_t *m, float *out) {
     rx_t *x = m->rx; int nout = 0, par = x->frame & 1; long i0 = lround(x->t) + NCP - 4;
@@ -632,7 +644,7 @@ static int follow(nora2_t *m, float *out) {
         }
         /* its samples and the next frame's are in: speak, unless this is still the past */
         if (x->t + FRAME > x->learn + 60 && !(x->from_start && x->frame == 1)) {
-            cpx Z[NCELL]; float csi[NCELL], sy[2 * NV], cs[NV], snr = 0, sw = 0;
+            cpx Z[NCELL]; float csi[NCELL], sy[2 * NV], cs[NV];
             equalize(x, e, v, Z, csi);
             if (x->kind[3]) {
                 const uint8_t *pm = ID_PERM[(x->frame - 1) & 1];
@@ -646,9 +658,7 @@ static int follow(nora2_t *m, float *out) {
                 for (int i = 0; i < NV; i++) { int c = CELL[j * NV + i], k = x->kind[3]; sy[2 * i] = k ? 0 : Z[c].re; sy[2 * i + 1] = k ? 0 : Z[c].im; cs[i] = k ? -2 : csi[c]; }
                 nout += nora2_decode_frame(m, sy, cs, out + nout);
             }
-            float mx = x->sm[x->mode];
-            for (int k = 0; k < NMODE; k++) { float w = expf(x->sm[k] - mx); sw += w; snr += w * (float)SNRS[k / 4]; }
-            x->stat.sync = 1; x->stat.freq_offset = (float)x->fo; x->stat.snr_db = snr / sw - 5.71f;       /* per carrier -> in 3 kHz */
+            x->stat.sync = 1; x->stat.freq_offset = (float)x->fo; x->stat.snr_db = level(x->sm) - 5.71f;       /* per carrier -> in 3 kHz */
             x->silent = 0;
             x->e2 = (x->e2 > 0 ? x->e2 : 0) + x->ends[1];
             float st = strength(x, t_out - 3 * FRAME, x->pf[3], 2), need = 9 * .13f * logf(1 + (st > 100 ? 100 : st)); if (need < 1.5f) need = 1.5f;
@@ -726,6 +736,11 @@ int nora2_rx(nora2_t *m, const float *in, int n, float *out) {
             }
         }
         if (x->silent < 1 << 20) x->silent++;
+        x->blk += in[i] * in[i];
+        if (x->n % 240 == 0) {                                   /* 50 dB up within 30 ms: a radio back from transmitting */
+            if (x->was < 1e-5f * x->blk) x->fresh = x->n - 240;
+            x->was = x->blk; x->blk = 0;
+        }
         if (x->n % 240 == 0) nout += rx_work(m, out + nout);
     }
     return nout;

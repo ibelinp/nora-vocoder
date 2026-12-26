@@ -27,6 +27,8 @@
 #define S_LLR 18.0f
 #define S_OTHER 40.0f            /* a start frame while a signal is followed well: noise in a fade reaches 18 to 25 */
 #define LLR_MIN 24.0f
+#define S_NET -4.0f               /* evidence left over uneven noise, start frame and pilots: for the real noise tried 1 find in 70 minutes is left */
+#define P_NET -8.0f
 #define COARSE 7.0f               /* less evidence than this at a coarse look: not worth a close one */
 
 static const float Q_MIN[4] = {6.5f, 6.0f, 5.5f, 5.0f}, FIT[4] = {28, 32, 40, 60};   /* for 1, 2, 4, 8 frame pairs */
@@ -324,12 +326,25 @@ static void demod(const rx_t *x, long i0, double f, double phase, cpx *Y) {   /*
 
 static int down(const void *a, const void *b) { float d = *(const float *)b - *(const float *)a; return (d > 0) - (d < 0); }
 
-typedef struct { float tot, l; double t0, fo; } found_t;
+typedef struct { float tot, l; double t0, fo; float un; } found_t;
+
+/* Real noise is uneven: carriers, crackles and other stations put its power into a few carriers or symbols. How much better does such noise
+ * explain the n cells v (symbol s, carrier c) than even noise? pc, ps: power by carrier and by symbol, summed over ns symbols; changed here.
+ * ps is left out (NULL) for the pilots: over many frames a station that has just come on is uneven in time as well. */
+static float uneven(const cpx *v, const int *s, const int *c, int n, float *pc, float *ps, int ns) {
+    float a = 1e-20f, d = 0;
+    for (int k = 0; k < NC; k++) a += pc[k];
+    a = NC * ns / a;                                         /* to mean 1, drawn towards even where there is little to go by */
+    for (int k = 0; k < NC; k++) pc[k] = (pc[k] * a + 2) / (ns + 2);
+    for (int k = 0; ps && k < ns; k++) ps[k] = (ps[k] * a + 2) / (NC + 2);
+    for (int k = 0; k < n; k++) { float p = pc[c[k]] * (ps ? ps[s[k]] : 1); d += pw(v[k]) * (1 - 1 / p) - logf(p); }
+    return d;
+}
 
 /* 2 << w frames from sample t0, both frame orders, small shifts of start and tuning: how much likelier are pilots than noise? */
 static found_t check(rx_t *x, long t0, double near, int w) {
     int F = 2 << w, n = F * NPIL, ns = NF * F;
-    found_t best = {-1e9f, -1e9f, (double)t0, near};
+    found_t best = {-1e9f, -1e9f, (double)t0, near, 0};
     float *g = x->g, *sorted = x->sorted, *tots = x->tots;
     cpx (*part)[16 * NPIL] = x->part, v[16 * NPIL], bv[16 * NPIL];
     for (int order = 0; order < 2; order++) {
@@ -344,8 +359,8 @@ static found_t check(rx_t *x, long t0, double near, int w) {
         }
         memcpy(sorted, g, sizeof x->g); qsort(sorted, NDF * NDT, sizeof(float), down);
         float cut = gm - 14 > sorted[199] ? gm - 14 : sorted[199], lev = 0, bt = -1e9f, bh = 0, be = 0; int bi = 0, bj = 0, done[8] = {0}, count = 0;
-        cpx Y[NC];
-        for (int s = 0; s < ns; s++) { demod(x, t + NCP - 4 + (long)s * NSYM, near, 0, Y); for (int k = 0; k < NC; k++) lev += pw(Y[k]); }
+        cpx Y[NC]; float pc[NC] = {0}, ps[NF * 16] = {0};
+        for (int s = 0; s < ns; s++) { demod(x, t + NCP - 4 + (long)s * NSYM, near, 0, Y); for (int k = 0; k < NC; k++) { float p = pw(Y[k]); lev += p; pc[k] += p; ps[s] += p; } }
         float sc = 1 / sqrtf(lev / (ns * NC) + 1e-20f);
         for (int pass = 0; pass < 2; pass++) {               /* a coarse look first: most places have nothing */
         int si = pass || w > 1 ? 1 : 2, sj = pass ? 1 : 2;
@@ -390,6 +405,9 @@ static found_t check(rx_t *x, long t0, double near, int w) {
         float l = bh, u = 2 * g[bi * NDT + bj] + 8;
         if (con + 8 < l) l = con + 8;
         if (u < l) l = u;
+        int ks[16 * NPIL], kc[16 * NPIL];
+        for (int k = 0; k < n; k++) { ks[k] = x->ps[k % NPIL] + NF * (k / NPIL); kc[k] = x->pc[k % NPIL]; }
+        best.un = uneven(bv, ks, kc, n, pc, NULL, ns);
         best.tot = bt; best.l = l; best.t0 = (double)(t - 56 + 4 * late - 7); best.fo = near - 14 + 0.5 * bi;
     }
     return best;
@@ -428,6 +446,13 @@ static int find_start(rx_t *x, long end, hit_t *h) {
     for (int j = bj; j < 17; j++) if (tot[bi][j] > bst - 2) late = j;
     double fo = near - 8 + 0.5 * bi;
     if (hh[bi][bj] < S_LLR || hh[bi][bj] < NCELL * 0.13f * logf(1 + strength(x, (double)t0, fo, 0))) return 0;
+    float pc[NC] = {0}, ps[NF] = {0}; int s[NCELL], c[NCELL];
+    for (int k = 0; k < NCELL; k++) {                        /* the cells as they fit best */
+        s[k] = k / NC; c[k] = k % NC;
+        v[k] = cmul(Y[k], cis(-PI2 * (-8 + 0.5 * bi) * s[k] * NSYM / FS + PI2 * (-32 + 4 * bj) * c[k] * DF / FS)); v[k].re *= sc; v[k].im *= sc;
+        float p = pw(v[k]); pc[c[k]] += p; ps[s[k]] += p;
+    }
+    if (hh[bi][bj] - uneven(v, s, c, NCELL, pc, ps, NF) < S_NET) return 0;
     h->t0 = (double)(t0 - 32 + 4 * late - 7); h->fo = fo; h->l = hh[bi][bj]; h->n = 1;
     return 1;
 }
@@ -440,7 +465,7 @@ static int find_pairs(rx_t *x, long end, hit_t *h) {
         for (; i <= 1 << w; i++)
             for (int f = 0; f < NTUNE; f++) { const float *M = x->M + (size_t)f * MCAP + (end - (i + 1) * PAIR - x->m0); float *s = S + f * PAIR; for (int t = 0; t < PAIR; t++) s[t] += M[t]; }
         if (end - ((1L << w) + 1) * PAIR < 0) return 0;
-        double mean = 0; found_t got = {-1e9f, -1e9f, 0, 0};
+        double mean = 0; found_t got = {-1e9f, -1e9f, 0, 0, 0};
         for (int k = 0; k < NTUNE * PAIR; k++) mean += S[k];
         mean /= NTUNE * PAIR;
         if (mean < 1e-20) return 0;
@@ -462,7 +487,7 @@ static int find_pairs(rx_t *x, long end, hit_t *h) {
                 if (r.tot > got.tot + 1) got = r;
             }
         if (got.l > LLR_MIN && got.l < FIT[w] && got.l <= (2 << w) * NPIL * 0.13f * logf(1 + strength(x, got.t0, got.fo, w + 1))) got.l = 0;
-        if (got.l > LLR_MIN) { h->t0 = got.t0; h->fo = got.fo; h->l = got.l; h->n = 2 << w; return 1; }
+        if (got.l > LLR_MIN && got.l - got.un > P_NET) { h->t0 = got.t0; h->fo = got.fo; h->l = got.l; h->n = 2 << w; return 1; }
     }
     return 0;
 }

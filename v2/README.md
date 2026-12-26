@@ -1,6 +1,6 @@
 # NORA V2
 
-A signal 0.80 kHz wide for voice over HF. **It has not been on the air yet**: every number here is from a simulated channel.
+A signal 0.80 kHz wide for voice over HF. It was first received over the air on 25 December 2026, on 20 m. **Every number here is from a simulated channel.**
 It cannot talk to [NORA V1](../V1.md) or to [Mondrian](https://github.com/ibelinp/mondrian-vocoder). How they compare, and samples, are on the [front page](../README.md).
 
 ## Try it

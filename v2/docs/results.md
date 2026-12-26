@@ -208,7 +208,7 @@ The other way round, V1's receiver gave no sound on a V2 signal. Six overs of 50
 
 ## What these numbers do not say
 
-- Real ionospheres, radios, interference and operators are not in the simulator, and it has not been used on the air.
+- Real ionospheres, radios, interference and operators are not in the simulator, and nothing was measured in its first test on the air.
 - There has been no formal listening test with several listeners, and PESQ was not made for neural voices.
 - Interference from neighboring signals was not simulated, although a crowded band is one of the
   reasons to use a narrow signal.

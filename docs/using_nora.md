@@ -1,6 +1,6 @@
 # Using NORA V1 in your own program
 
-NORA here means V1. For V2 see [its own page](../v2/docs/using_nora.md).
+NORA here means V1. **For a new program use [NORA V2](../v2/docs/using_nora.md)**; add V1 only to talk to stations that have nothing newer.
 
 Everything is in `c/nora.h`. Speech is 16 kHz mono float within +/-1. The radio side
 is 8 kHz mono float: ordinary audio, into and out of an SSB radio.

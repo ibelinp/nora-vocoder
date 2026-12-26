@@ -11,19 +11,26 @@
 Digital voice for HF through an ordinary SSB radio. There is no bitstream and no conventional speech codec: a neural network turns
 the voice straight into the amplitude and phase of 29 carriers, and another one turns what is received back into a voice.
 
-## Two versions
+## Use NORA V2
 
-| | [NORA V1](V1.md) | [NORA V2](v2/README.md) |
+**NORA V2 is the one to use**, on the air and in new programs. The first version, [NORA V1](V1.md), stays here for the stations and programs that have it.
+
+- **Narrower:** 0.80 kHz, a little over half of V1.
+- **Better on weak signals:** in simulation at -6 dB, 86% of the words come through, against 64% for V1.
+- **Tried on the air:** on 26 December 2026 it carried a contact between Sacramento and Atlanta on 20 m, on a strong signal. The day before, it was first received by a listener in the UK, through a KiwiSDR.
+
+If you have room for 2.3 kHz and a good signal, use [Mondrian](https://github.com/ibelinp/mondrian-vocoder): it sounds better.
+
+| | [**NORA V2**](v2/README.md) | [NORA V1](V1.md) |
 |---|---|---|
-| Width, 99% of the power | 1.42 kHz | **0.80 kHz** |
-| Audio range | 800 to 2200 Hz | 1100 to 1900 Hz |
-| Used on the air | yes, on 17, 15 and 10 m | first test, on 20 m |
-| Delay, mouth to ear | 319 ms | 510 ms |
-| Transmit / receive, ms per second of speech | 3.7 / 12 | 20 / 27 |
-| Weights file | 3.1 MB | 6.9 MB |
-| In your program | `c/`, names start with `nora_` | `v2/c/`, names start with `nora2_` |
-
-NORA V2 was first received over the air on 25 December 2026, on 14.220 MHz: transmitted by N4IP, picked up on a KiwiSDR and decoded back to speech by a listener in the UK.
+| Use it for | **everything new** | talking to stations that only have V1 |
+| Width, 99% of the power | **0.80 kHz** | 1.42 kHz |
+| Audio range | 1100 to 1900 Hz | 800 to 2200 Hz |
+| Used on the air | yes, on 20 m | yes, on 20, 17, 15 and 10 m |
+| Delay, mouth to ear | 510 ms | 319 ms |
+| Transmit / receive, ms per second of speech | 20 / 27 | 3.7 / 12 |
+| Weights file | 6.9 MB | 3.1 MB |
+| In your program | `v2/c/`, names start with `nora2_` | `c/`, names start with `nora_` |
 
 Both were trained at home on one Apple Mac Studio (M5 Max, 36 GB).
 
@@ -93,13 +100,13 @@ The originals: [low-voiced man](v2/docs/audio/low_voiced_man_original.wav), [Jap
 **In a program already:** [Horizon-FREEDV](https://github.com/hb9tih/Horizon-FREEDV) for Windows, by HB9TIH, has NORA V1, NORA V2 and Mondrian.
 
 ```sh
-make -C c && c/nora tx weights/nora.bin example/speech.wav v1.wav W1AW FN31
-make -C v2/c && v2/c/nora2 tx v2/weights/nora2.bin example/speech.wav v2.wav W1AW FN31
-c/nora rx weights/nora.bin v1.wav out1.wav
-v2/c/nora2 rx v2/weights/nora2.bin v2.wav out2.wav
+make -C v2/c
+v2/c/nora2 tx v2/weights/nora2.bin example/speech.wav onair.wav W1AW FN31
+v2/c/nora2 rx v2/weights/nora2.bin onair.wav out.wav
 ```
 
-`v1.wav` and `v2.wav` are what goes into the radio. How to use them in a program: [V1](docs/using_nora.md), [V2](v2/docs/using_nora.md).
+`onair.wav` is what goes into the radio. [How to use V2 in your program](v2/docs/using_nora.md). If you add only one NORA, add V2.
+For V1 see [its own page](V1.md).
 To put your station on the [live map](https://hamdv.rfcake.com), report it as `NORAV1` or `NORAV2`: [how to report](docs/reporting.md).
 Please show them as "NORA V1" and "NORA V2", so that nobody waits for an answer from a station that cannot hear them.
 
@@ -108,7 +115,7 @@ in one 192 kHz IQ file, with fading, drift, static and a carrier.
 
 ## Versions
 
-V1 and V2 stay as they are: their signals and weights will not change. Anything new that does not work with them on the air gets a new number.
+V2 is the current version. V1 and V2 stay as they are: their signals and weights will not change. Anything new that does not work with them on the air gets a new number.
 
 ## Credits
 

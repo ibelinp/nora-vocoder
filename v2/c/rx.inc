@@ -47,7 +47,10 @@ typedef struct { int n, r; float z, ld; cpx *W; } gauss_t;
 typedef struct { int n; float *ld, *n0; cpx *A, *Ri; float *ev; } est_t;   /* A: NCELL x n, Ri: n x n, ev: NCELL, a mode */
 typedef struct { double now, t0, fo; float l; int n; } hit_t;
 
+typedef struct path_s path_t;
 typedef struct {
+    path_t *pa;           /* the path over two seconds */
+    float fy[ND][2 * NV], fc[ND][NV]; int since;      /* the last voice frame; voice frames since a callsign frame */
     int ps[NPIL], pc[NPIL];       /* where the pilots are: symbol, carrier */
     cpx f1[2 * H1 + 1], f2[2 * H2 + 1], f3[2 * H2 + 1];
     float raw[2 * H1 + 1];
@@ -212,6 +215,192 @@ static float quad(const cpx *R, const cpx *v, int n) {
     return s;
 }
 
+static double wrap(double a, double p) { return a - p * floor(a / p); }
+
+/* ------------------------------------------------------------------ the path over two seconds */
+/* The path of a frame comes from the pilots of up to LP frames (2 s; one of them is the next frame, so there is no extra delay). Many models,
+ * strength x fading speed x how far the delays are apart; those that fit the pilots best share the answer. A static crash and a disturbed
+ * carrier count for little. Only the voice and the callsign use it: lock, tuning and timing do not. */
+#define LP 17
+#define LPIL (LP * NPIL)
+#define LCAP 96                   /* most numbers a model may need */
+#define LSN 6
+#define LSP 7
+#define LW 3
+#define LSET (LSN * LSP)
+#define LMOD (LW * LSET)
+#define LOUD 4.0f                 /* a symbol this much stronger than the middle one is held to that */
+#define CRASH 2.0f                /* this much stronger than expected: more noise in this symbol */
+#define HIT 3.0f                  /* the same for a carrier, over HITS frames */
+#define HITS 3
+#define WILD 6                    /* from this speed on the pilots of a few frames are better */
+#define K_MIN 6.0f                /* evidence needed to read a frame as callsign after all */
+static const double LSNR[LSN] = {-6, -3, 0, 3, 7, 12}, LSPR[LSP] = {0.03, 0.1, 0.25, 0.5, 1, 1.8, 3}, LWID[LW] = {6.25, 1, 2.75};
+static const int LLEN[2] = {9, LP};       /* frames: the first look and the full one */
+
+typedef struct { int r; float z, ld; cpx *W, *G; float *ev; } model_t;      /* W: r x pilots, G: NCELL x r */
+struct path_s {
+    model_t t[2][LMOD];
+    cpx L[LP][NPIL]; float pow[LP][NF], cp[LP][NC]; double pt[LP], fo[LP], ph[LP]; int have;
+    double df, tau[LW]; int mode;
+};
+
+static dcpx path_cov(int s1, int c1, int s2, int c2, double spread, int nar) {
+    double lo = nar ? -.5e-3 * LWID[nar] : -1e-3, hi = nar ? .5e-3 * LWID[nar] : 5.25e-3, d = (c1 - c2) * DF, t = (double)(s1 - s2) * NSYM / FS, x = M_PI * d * (hi - lo), a = M_PI * t * spread / 2;
+    double g = (x == 0 ? 1 : sin(x) / x) * exp(-2 * a * a), p = -M_PI * d * (hi + lo); dcpx r = {g * cos(p), g * sin(p)};
+    return r;
+}
+
+/* The path at the pilots and at the cells together, as few numbers as needed (pivoted Cholesky), then those numbers from the pilots. */
+static void model_make(model_t *g, const rx_t *x, int lp, double snr, double spread, int nar) {
+    int n = lp * NPIL, all = n + NCELL, *s = malloc(sizeof(int) * 2 * all), *c = s + all, r = 0;
+    double z = pow(10, -snr / 10), sc = 1 / (1 + z), nz = z * sc;
+    for (int i = 0; i < n; i++) { s[i] = x->ps[i % NPIL] + NF * (i / NPIL - (lp - 2)); c[i] = x->pc[i % NPIL]; }
+    for (int d = 0; d < NCELL; d++) { s[n + d] = d / NC; c[n + d] = d % NC; }
+    dcpx *B = calloc((size_t)all * LCAP, sizeof(dcpx)), *u = malloc(sizeof(dcpx) * LCAP); double *d = malloc(sizeof(double) * all);
+    for (int i = 0; i < all; i++) d[i] = sc;
+    while (r < LCAP) {
+        int p = 0;
+        for (int i = 1; i < all; i++) if (d[i] > d[p]) p = i;
+        if (d[p] < 3e-3 * nz) break;
+        double q = sqrt(d[p]);
+        for (int i = 0; i < all; i++) {
+            dcpx t = path_cov(s[i], c[i], s[p], c[p], spread, nar); t.re *= sc; t.im *= sc;
+            for (int k = 0; k < r; k++) { dcpx a = B[i * LCAP + k], b = B[p * LCAP + k]; t.re -= a.re * b.re + a.im * b.im; t.im -= a.im * b.re - a.re * b.im; }
+            B[i * LCAP + r].re = t.re / q; B[i * LCAP + r].im = t.im / q; 
+        }
+        for (int i = 0; i < all; i++) { dcpx t = B[i * LCAP + r]; d[i] -= t.re * t.re + t.im * t.im; }
+        r++;
+    }
+    dcpx *C = calloc((size_t)r * r, sizeof(dcpx));
+    for (int a = 0; a < r; a++) for (int b = 0; b <= a; b++) {
+        dcpx t = {a == b ? nz : 0, 0};
+        for (int i = 0; i < n; i++) { dcpx p = B[i * LCAP + a], v = B[i * LCAP + b]; t.re += p.re * v.re + p.im * v.im; t.im += p.re * v.im - p.im * v.re; }
+        C[a * r + b] = t; C[b * r + a].re = t.re; C[b * r + a].im = -t.im;
+    }
+    g->r = r; g->z = (float)nz; g->ld = (float)(chol(C, r) + (n - r) * log(nz));
+    g->W = malloc(sizeof(cpx) * (size_t)r * n); g->G = malloc(sizeof(cpx) * (size_t)NCELL * r); g->ev = malloc(sizeof(float) * NCELL);
+    for (int i = 0; i < all; i++) {
+        for (int k = 0; k < r; k++) { u[k].re = B[i * LCAP + k].re; u[k].im = -B[i * LCAP + k].im; }
+        solve(C, r, u);
+        if (i < n) for (int k = 0; k < r; k++) { g->W[k * n + i].re = (float)u[k].re; g->W[k * n + i].im = (float)u[k].im; }
+        else { double e = 0; for (int k = 0; k < r; k++) { g->G[(i - n) * r + k].re = (float)u[k].re; g->G[(i - n) * r + k].im = (float)-u[k].im; e += u[k].re * u[k].re + u[k].im * u[k].im; } g->ev[i - n] = (float)(nz * e + (d[i] > 0 ? d[i] : 0)); }
+    }
+    free(B); free(u); free(d); free(C); free(s);
+}
+
+static void path_open(path_t *l, const rx_t *x) {
+    for (int k = 0; k < 2; k++) for (int m = 0; m < LMOD; m++) model_make(&l->t[k][m], x, LLEN[k], LSNR[m / LSP % LSN], LSPR[m % LSP], m / LSET);
+}
+static void path_close(path_t *l) { for (int k = 0; k < 2; k++) for (int m = 0; m < LMOD; m++) { free(l->t[k][m].W); free(l->t[k][m].G); free(l->t[k][m].ev); } }
+static void path_reset(path_t *l) { l->have = 0; l->mode = LSET + 2 * LSP + 1; l->df = 0; memset(l->tau, 0, sizeof l->tau); }
+static void path_push(path_t *l, const cpx *L, const cpx *Y, double t, double fo, double ph) {
+    memmove(l->L[0], l->L[1], sizeof l->L[0] * (LP - 1)); memcpy(l->L[LP - 1], L, sizeof l->L[0]);
+    memmove(l->pow[0], l->pow[1], sizeof l->pow[0] * (LP - 1)); for (int s = 0; s < NF; s++) { float p = 0; for (int c = 0; c < NC; c++) p += pw(Y[s * NC + c]) / NC; l->pow[LP - 1][s] = p; }
+    memmove(l->cp[0], l->cp[1], sizeof l->cp[0] * (LP - 1)); for (int c = 0; c < NC; c++) { float p = 0; for (int s = 0; s < NF; s++) p += pw(Y[s * NC + c]) / NF; l->cp[LP - 1][c] = p; }
+    memmove(l->pt, l->pt + 1, sizeof(double) * (LP - 1)); memmove(l->fo, l->fo + 1, sizeof(double) * (LP - 1)); memmove(l->ph, l->ph + 1, sizeof(double) * (LP - 1));
+    l->pt[LP - 1] = t; l->fo[LP - 1] = fo; l->ph[LP - 1] = ph; l->have++;
+}
+
+static void path_turn(const rx_t *x, const cpx *v, int lp, double df, double tau, cpx *w) {
+    cpx a[LP * NF], b[NC];
+    for (int i = 0; i < lp * NF; i++) a[i] = cis(-PI2 * df * (i - NF * (lp - 2)) * NSYM / FS);
+    for (int c = 0; c < NC; c++) b[c] = cis(PI2 * tau * c * DF);
+    for (int i = 0; i < lp * NPIL; i++) w[i] = cmul(v[i], cmul(a[i / NPIL * NF + x->ps[i % NPIL]], b[x->pc[i % NPIL]]));
+}
+static float path_score(const model_t *g, const cpx *w, int n, float e, float lev) {
+    float p = 0; for (int k = 0; k < g->r; k++) p += pw(cdot(g->W + (size_t)k * n, w, n));
+    return (p - e) / (g->z * lev) - g->ld;
+}
+
+static int by_size(const void *a, const void *b) { float x = *(const float *)a, y = *(const float *)b; return (x > y) - (x < y); }
+/* The pilots kept, all with the tuning of the frame in question. Returns their power. */
+static float path_gather(const path_t *l, const rx_t *x, int lp, cpx *v) {
+    int low = 0; float e = 0, sorted[LP * NF], mid;                           /* a static crash counts for no more than a strong signal would */
+    memcpy(sorted, l->pow[LP - lp], sizeof(float) * lp * NF); qsort(sorted, lp * NF, sizeof(float), by_size);
+    while (low < lp * NF - 9 && sorted[low] < 1e-2f * sorted[lp * NF - 9]) low++;                /* silence does not count, nor do the loudest */
+    mid = sorted[(low + lp * NF) / 2] * LOUD; if (mid < 1e-12f) mid = 1e-12f;
+    for (int f = 0; f < lp; f++) {
+        int q = LP - lp + f, o = LP - 2;
+        for (int s = 0; s < NF; s++) {
+            double i = lround(l->pt[q]) + NCP - 4 + s * NSYM - x->ref; cpx a = cis(wrap(l->ph[q] - l->ph[o] + PI2 * (l->fo[q] - l->fo[o]) * i / FS, PI2)); if (l->pow[q][s] > mid) { float g = sqrtf(mid / l->pow[q][s]); a.re *= g; a.im *= g; }
+            for (int j = 0; j < NPIL; j++) if (x->ps[j] == s) { v[f * NPIL + j] = cmul(l->L[q][j], a); e += pw(v[f * NPIL + j]); }
+        }
+    }
+    return e;
+}
+
+/* Was the frame before the last read right, voice or callsign? Pilots and markers again, now over two seconds. For the older frames, the
+ * first time: the pilots only. A callsign frame has the pilots of its first and last symbol the other way round. Returns 1 when that frame has changed. */
+static int path_kind(path_t *l, const rx_t *x, int kind) {
+    int k = l->have >= LP ? 1 : 0, lp = LLEN[k], n = lp * NPIL, first = l->have == LLEN[0]; if (l->have < lp) return 0;
+    const model_t *g = l->t[k] + l->mode; cpx v[LPIL], w[LPIL], u[LCAP], du[LCAP]; float e = path_gather(l, x, lp, v), lev = e / n; if (lev < 1e-12f) lev = 1e-12f;
+    double tau = l->tau[l->mode / LSET]; int r = g->r; float zl = g->z * lev;
+    path_turn(x, v, lp, l->df, tau, w); for (int i = 0; i < r; i++) u[i] = cdot(g->W + (size_t)i * n, w, n);
+    for (int f = first ? 0 : lp - 2; f < lp - 1; f++) {
+        int o = LP - lp + f; float h[2] = {0, 0};
+        for (int i = 0; i < r; i++) { cpx t = {0, 0}; const cpx *W = g->W + (size_t)i * n; for (int j = f * NPIL; j < (f + 1) * NPIL; j++) if (x->ps[j % NPIL] != 1) { cpx a = cmul(W[j], w[j]); t.re -= 2 * a.re; t.im -= 2 * a.im; } du[i] = t; }
+        for (int y = 0; y < 2; y++) {
+            cpx c[LCAP]; for (int i = 0; i < r; i++) { c[i].re = u[i].re + y * du[i].re; c[i].im = u[i].im + y * du[i].im; h[y] += pw(c[i]) / zl; }
+            if (f == lp - 2) for (int i = 0; i < 24; i++) {
+                int d = ID_MARK[i]; cpx H = cmul(cdot(g->G + (size_t)d * r, c, r), cis(PI2 * (l->df * (d / NC) * NSYM / FS - tau * (d % NC) * DF))), Y = x->Y[3][d]; float nz = lev * (g->z + g->ev[d]);
+                if (y == (kind == 0)) { cpx t = cmul(H, ID_MARKS[0][i]); t.re = Y.re - t.re; t.im = Y.im - t.im; h[y] -= pw(t) / nz + logf(nz); } else { nz += pw(H); h[y] -= pw(Y) / nz + logf(nz); }
+            }
+        }
+        if (f == lp - 2 && kind == 2) continue;
+        if (h[1] > h[0] + K_MIN) {
+            for (int i = 0; i < NPIL; i++) if (x->ps[i] != 1) { l->L[o][i].re *= -1; l->L[o][i].im *= -1; }
+            for (int i = 0; i < r; i++) { u[i].re += du[i].re; u[i].im += du[i].im; }
+            for (int j = f * NPIL; j < (f + 1) * NPIL; j++) if (x->ps[j % NPIL] != 1) { w[j].re *= -1; w[j].im *= -1; }
+            if (f == lp - 2) return 1;
+        }
+    }
+    return 0;
+}
+
+/* The path of the frame before the last and the noise on it. Returns how much it is to be believed, 0 to 1:
+ * not while there is too little, and less when the path changes too fast for this to be of use. */
+static float path_read(path_t *l, const rx_t *x, cpx *H, float *nz) {
+    int k = l->have >= LP, lp = LLEN[k], n = lp * NPIL, bm = 0; if (l->have < lp) return 0;
+    const model_t *T = l->t[k]; cpx v[LPIL], w[LW][LPIL], *z = w[0]; float e = path_gather(l, x, lp, v), lev = e / n, best, sc[LMOD]; if (lev < 1e-12f) lev = 1e-12f;
+    for (int q = 1; q < LW; q++) {                               /* where the delays lie, if they are close together */
+        const model_t *g = T + l->mode % LSET + q * LSET; double lo = -1 + .5 * LWID[q], hi = 5.25 - .5 * LWID[q], b = 0; int c = (int)((hi - lo) / .5) + 1;
+        best = -1e30f; for (int j = 0; j <= c; j++) { double t = (lo + (hi - lo) * j / c) * 1e-3; path_turn(x, v, lp, l->df, t, z); float a = path_score(g, z, n, e, lev); if (a > best) { best = a; b = t; } }
+        l->tau[q] = b;
+    }
+    double b = l->df;                                            /* what is left of the tuning error */
+    best = -1e30f; for (int j = -12; j <= 12; j++) { double f = .04 * j; path_turn(x, v, lp, f, l->tau[l->mode / LSET], z); float a = path_score(T + l->mode, z, n, e, lev); if (a > best) { best = a; b = f; } }
+    l->df = b;
+    best = -1e30f;
+    for (int q = 0; q < LW; q++) { path_turn(x, v, lp, l->df, l->tau[q], w[q]); for (int m = q * LSET; m < (q + 1) * LSET; m++) { sc[m] = path_score(T + m, w[q], n, e, lev) - 3 * (q > 0); if (sc[m] > best) { best = sc[m]; bm = m; } } }
+    l->mode = bm;
+    double tot = 0, wild = 0; float vr[NCELL] = {0}; memset(H, 0, sizeof(cpx) * NCELL); memset(nz, 0, sizeof(float) * NCELL);
+    for (int q = 0; q < LW; q++) {                               /* every model that fits about as well as the best, each in proportion */
+        cpx back[NCELL], u[LCAP]; for (int d = 0; d < NCELL; d++) back[d] = cis(PI2 * (l->df * (d / NC) * NSYM / FS - l->tau[q] * (d % NC) * DF));
+        for (int m = q * LSET; m < (q + 1) * LSET; m++) {
+            const model_t *g = T + m; float p = expf(sc[m] - best); if (p < .05f) continue;
+            for (int i = 0; i < g->r; i++) u[i] = cdot(g->W + (size_t)i * n, w[q], n);
+            for (int d = 0; d < NCELL; d++) { cpx h = cmul(cdot(g->G + (size_t)d * g->r, u, g->r), back[d]); H[d].re += p * h.re; H[d].im += p * h.im; vr[d] += p * pw(h); nz[d] += p * lev * (g->z + g->ev[d]); }
+            tot += p; if (m % LSP >= WILD) wild += p;
+        }
+    }
+    for (int d = 0; d < NCELL; d++) { H[d].re /= (float)tot; H[d].im /= (float)tot; float s = vr[d] / (float)tot - pw(H[d]); nz[d] = nz[d] / (float)tot + (s > 0 ? s : 0); }
+
+    float q[NC], is[NC], want[NC];                               /* a disturbed carrier: louder than expected for a while, and more so than the others */
+    for (int c = 0; c < NC; c++) {
+        is[c] = want[c] = 0; for (int f = 1; f <= HITS; f++) is[c] += l->cp[LP - f][c] / HITS;
+        for (int s = 0; s < NF; s++) want[c] += (pw(H[s * NC + c]) + nz[s * NC + c]) / NF;
+        q[c] = is[c] / want[c];
+    }
+    qsort(q, NC, sizeof(float), by_size); float lim = HIT * (q[NC / 2] > 1 ? q[NC / 2] : 1);
+    for (int c = 0; c < NC; c++) if (is[c] > lim * want[c]) for (int s = 0; s < NF; s++) nz[s * NC + c] += is[c] - want[c];
+    for (int s = 0; s < NF; s++) {                               /* a crash in this very symbol */
+        float p = 0; for (int c = s * NC; c < (s + 1) * NC; c++) p += (pw(H[c]) + nz[c]) / NC;
+        if (l->pow[LP - 2][s] > CRASH * p) for (int c = s * NC; c < (s + 1) * NC; c++) nz[c] += l->pow[LP - 2][s] - p;
+    }
+    return (float)(1 - wild / tot);
+}
+
 /* ------------------------------------------------------------------ search */
 static void rx_open(nora2_t *m) {
     rx_t *x = calloc(1, sizeof *x);
@@ -247,6 +436,7 @@ static void rx_open(nora2_t *m) {
     for (int i = 0; i < NCELL; i++) { s2[i] = i / NC; c2[i] = i % NC; }
     for (int k = 0; k < 3; k++) gauss_make(&x->st[k], s2, c2, NCELL, CHK_SNR[k], 1.0);
     for (int i = 0; i < 2; i++) for (int k = 0; k < 4; k++) est_make(&x->est[i][k], x, k, i);
+    x->pa = calloc(1, sizeof *x->pa); path_open(x->pa, x);
     uint32_t r = 5;
     for (int i = 0; i < NWRONG; i++) for (int k = 0; k < 16 * NPIL; k++) { r = r * 1664525u + 1013904223u; x->wrong[i][k] = cis(PI2 * (r >> 8) / 16777216.0); }
     nora2_rx_reset(m);
@@ -254,7 +444,7 @@ static void rx_open(nora2_t *m) {
 
 static void rx_close(nora2_t *m) {
     rx_t *x = m->rx;
-    fft_free(&x->fs); fft_free(&x->f288);
+    fft_free(&x->fs); fft_free(&x->f288); path_close(x->pa); free(x->pa);
     for (int w = 0; w < 4; w++) for (int k = 0; k < NCHK; k++) free(x->chk[w][k].W);
     for (int k = 0; k < 3; k++) free(x->st[k].W);
     for (int i = 0; i < 8; i++) { est_t *e = &x->est[i / 4][i % 4]; free(e->ld); free(e->n0); free(e->A); free(e->Ri); free(e->ev); }
@@ -271,7 +461,6 @@ void nora2_rx_reset(nora2_t *m) {
     dec_reset(m);
 }
 
-static double wrap(double a, double p) { return a - p * floor(a / p); }
 
 /* Every OFDM voice mode repeats the end of each symbol just before it, at a distance and in a rhythm of its own: how surely has a[0..n) that of
  * lag and per, for the best start? A carrier repeats at any distance, so the mean over all starts is taken off. */
@@ -535,16 +724,31 @@ static void follow_from(nora2_t *m, const hit_t *h, double now) {
     if (h->n == 1 || x->silent > FS * 3 / 2) { dec_reset(m); x->call[0] = x->grid[0] = 0; memset(x->acc, 0, sizeof x->acc); }
     x->on = 1; x->frame = 0; x->t = x->ref = a; x->fo = h->fo; x->ph = 0; x->learn = now; x->from_start = h->n == 1;
     memset(x->have, 0, sizeof x->have); memset(x->sm, 0, sizeof x->sm); memset(x->so, 0, sizeof x->so); memset(x->sd, 0, sizeof x->sd);
+    path_reset(x->pa); x->since = 99;
     x->q = 0; x->lev = -1; x->mode = 0; x->bad = h->n > 1 ? PROBE : 0; x->e2 = 0; x->soft = h->l / h->n;
     for (int i = 0; i < 3; i++) x->ends[i] = -99;
+}
+
+/* The SNR between the steps of SNRS: top of the parabola through the best score and its neighbours. Shown to the user, nothing else hangs on it. */
+static float level(const float *sm) {
+    double p[6]; int b = 0;
+    for (int i = 0; i < 6; i++) { p[i] = sm[4 * i]; for (int k = 1; k < 4; k++) if (sm[4 * i + k] > p[i]) p[i] = sm[4 * i + k]; if (p[i] > p[b]) b = i; }
+    int c = b < 1 ? 1 : b > 4 ? 4 : b;
+    double x0 = SNRS[c - 1], x1 = SNRS[c], x2 = SNRS[c + 1], u = (p[c] - p[c - 1]) / (x1 - x0), v = (p[c + 1] - p[c]) / (x2 - x1), q = (v - u) / (x2 - x0);
+    if (q > -1e-6) return (float)SNRS[b];
+    double t = (x0 + x1) / 2 - u / (2 * q), lo = b ? SNRS[b - 1] : SNRS[0] - 4, hi = b < 5 ? SNRS[b + 1] : SNRS[5];
+    return (float)(t < lo ? lo : t > hi ? hi : t);
 }
 
 static void equalize(const rx_t *x, const est_t *e, const cpx *v, cpx *Z, float *csi) {
     int m = x->mode; float a2 = x->lev / (1 + e->n0[m]);
     if (a2 < 1e-12f) a2 = 1e-12f;
+    cpx Hl[NCELL]; float nl[NCELL], b = (14 - level(x->sm)) / 4;     /* a strong signal needs the last pilots only */
+    b = b <= 0 ? 0 : (b > 1 ? 1 : b) * path_read(x->pa, x, Hl, nl);
     for (int d = 0; d < NCELL; d++) {
-        cpx H = cdot(e->A + ((size_t)m * NCELL + d) * e->n, v, e->n);
-        float p = pw(H), nz = a2 * (e->n0[m] + e->ev[m * NCELL + d]), r = p / nz;
+        cpx H = cdot(e->A + ((size_t)m * NCELL + d) * e->n, v, e->n); float nz = a2 * (e->n0[m] + e->ev[m * NCELL + d]);
+        if (b > 0) { cpx t = {Hl[d].re - H.re, Hl[d].im - H.im}; H.re += b * t.re; H.im += b * t.im; nz = (1 - b) * nz + b * nl[d] + b * (1 - b) * pw(t); }
+        float p = pw(H), r = p / nz;
         Z[d] = cmulc(x->Y[3][d], H); Z[d].re /= p + nz; Z[d].im /= p + nz;
         csi[d] = log10f(r < 1e-2f ? 1e-2f : r > 1e4f ? 1e4f : r);
     }
@@ -585,17 +789,6 @@ static void unpack_word(rx_t *x) {                             /* Viterbi, tail-
     unpack_call(c, x->call); unpack_grid(g, x->grid);
 }
 
-/* The SNR between the steps of SNRS: top of the parabola through the best score and its neighbours. Shown to the user, nothing else hangs on it. */
-static float level(const float *sm) {
-    double p[6]; int b = 0;
-    for (int i = 0; i < 6; i++) { p[i] = sm[4 * i]; for (int k = 1; k < 4; k++) if (sm[4 * i + k] > p[i]) p[i] = sm[4 * i + k]; if (p[i] > p[b]) b = i; }
-    int c = b < 1 ? 1 : b > 4 ? 4 : b;
-    double x0 = SNRS[c - 1], x1 = SNRS[c], x2 = SNRS[c + 1], u = (p[c] - p[c - 1]) / (x1 - x0), v = (p[c + 1] - p[c]) / (x2 - x1), q = (v - u) / (x2 - x0);
-    if (q > -1e-6) return (float)SNRS[b];
-    double t = (x0 + x1) / 2 - u / (2 * q), lo = b ? SNRS[b - 1] : SNRS[0] - 4, hi = b < 5 ? SNRS[b + 1] : SNRS[5];
-    return (float)(t < lo ? lo : t > hi ? hi : t);
-}
-
 /* One frame. Returns the speech samples written, -1 when it needs more audio. The voice is that of the frame before. */
 static int follow(nora2_t *m, float *out) {
     rx_t *x = m->rx; int nout = 0, par = x->frame & 1; long i0 = lround(x->t) + NCP - 4;
@@ -630,6 +823,8 @@ static int follow(nora2_t *m, float *out) {
     memmove(x->ends, x->ends + 1, sizeof(float) * 2); x->ends[2] = hk[2] + 9 - (hk[0] > hk[1] + 9 ? hk[0] : hk[1] + 9);
     if (kd) for (int i = 0; i < NPIL; i++) if (x->ps[i] != 1) { x->L[4][i].re *= -1; x->L[4][i].im *= -1; }
 
+    path_push(x->pa, x->L[4], x->Y[4], x->t, x->fo, x->ph);
+
     if (x->have[3]) {
         const cpx *v = NULL; int past = x->have[0] + x->have[1] + x->have[2]; double t_out = x->pt[3];
         e = &x->est[1][past]; v = x->L[3 - past];
@@ -652,6 +847,10 @@ static int follow(nora2_t *m, float *out) {
         /* its samples and the next frame's are in: speak, unless this is still the past */
         if (x->t + FRAME > x->learn + 60 && !(x->from_start && x->frame == 1)) {
             cpx Z[NCELL]; float csi[NCELL], sy[2 * NV], cs[NV];
+            if (level(x->sm) < 14 && path_kind(x->pa, x, x->kind[3])) {
+                x->kind[3] = !x->kind[3];
+                for (int i = 0; i < NPIL; i++) if (x->ps[i] != 1) { x->L[3][i].re *= -1; x->L[3][i].im *= -1; }
+            }
             equalize(x, e, v, Z, csi);
             if (x->kind[3]) {
                 const uint8_t *pm = ID_PERM[(x->frame - 1) & 1];
@@ -661,11 +860,18 @@ static int follow(nora2_t *m, float *out) {
                 }
                 if (!x->call[0]) unpack_word(x);
             }
+            /* Callsign frames in a row, three voice frames between them: a pause that goes on. The end of the voice frame before is
+             * said again then. Left open, the decoder comes back too loud, a soft click twice a second. The first one is left open:
+             * what came before it may be the end of a word. */
+            int rest = x->kind[3] == 1 && x->since > 0 && x->since <= 3;
             for (int j = 0; j < ND; j++) {
                 for (int i = 0; i < NV; i++) { int c = CELL[j * NV + i], k = x->kind[3]; sy[2 * i] = k ? 0 : Z[c].re; sy[2 * i + 1] = k ? 0 : Z[c].im; cs[i] = k ? -2 : csi[c]; }
+                if (!x->kind[3]) { memcpy(x->fy[j], sy, sizeof sy); memcpy(x->fc[j], cs, sizeof cs); }
+                else if (rest) { memcpy(sy, x->fy[3 - (j & 1)], sizeof sy); memcpy(cs, x->fc[3 - (j & 1)], sizeof cs); }
                 nout += nora2_decode_frame(m, sy, cs, out + nout);
             }
             x->stat.sync = 1; x->stat.freq_offset = (float)x->fo; x->stat.snr_db = level(x->sm) - 5.71f;       /* per carrier -> in 3 kHz */
+            x->since = x->kind[3] ? 0 : x->since + 1;
             x->silent = 0;
             x->e2 = (x->e2 > 0 ? x->e2 : 0) + x->ends[1];
             x->bad = x->q < 1.5f || (x->q < STAY && foreign(x, t_out - 3 * FRAME, 4 * FRAME)) ? x->bad + 1 : x->bad > 2 ? x->bad - 2 : 0;
@@ -685,6 +891,7 @@ static int follow(nora2_t *m, float *out) {
             if (k) {                                             /* what is kept moves along, carrier by carrier */
                 cpx w[NC];
                 for (int c = 0; c < NC; c++) w[c] = cis(PI2 * k * (K0 + c) / NFFT);
+                for (int f = 0; f < LP; f++) for (int i = 0; i < NPIL; i++) x->pa->L[f][i] = cmul(x->pa->L[f][i], w[x->pc[i]]);
                 for (int f = 0; f < 5; f++) { for (int i = 0; i < NPIL; i++) x->L[f][i] = cmul(x->L[f][i], w[x->pc[i]]); for (int i = 0; i < NCELL; i++) x->Y[f][i] = cmul(x->Y[f][i], w[i % NC]); }
             }
         }

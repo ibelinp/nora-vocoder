@@ -41,7 +41,8 @@ Compile `c/nora2.c` with `-O3 -ffast-math` and link the math library. The calls 
 |---|---|
 | Transmit | 20 ms per second of speech |
 | Receive | 27 ms per second |
-| Memory | about 45 MB |
+| Memory | about 60 MB |
+| Opening | 0.2 s |
 | Delay, mouth to ear | 510 ms, plus sound card and radio |
 
 It has not been timed on a small processor. The encoder has not been made small yet.
@@ -72,7 +73,7 @@ simulated HF channel.
 | Symbol | 36 ms + 4 ms cyclic prefix |
 | Frame | 3 symbols = 120 ms, 3 pilots in every symbol, in changing places |
 | Voice | 19 complex values for 30 ms of speech |
-| Callsign | in pauses of the voice and at the end of the over; no carrier is set aside for it |
+| Callsign | in a pause of the voice, at most every 10 s, and at the end of the over; no carrier is set aside for it |
 | Peak-to-average power | 3.5 dB |
 | Tuning | finds a signal up to 150 Hz off tune |
 | Carriers on top | finds and removes up to four steady ones |
@@ -87,6 +88,10 @@ V2 stays as it is: a new signal or new weights that do not work with it get a ne
 ```
 f0582a627f22b99bd21629b6e9443be68f3c33dcb920acb25cd5d50af082ffe6  weights/nora2.bin, 25 December 2026
 ```
+
+The programs may get better without a new number, as long as every V2 station still hears every other. The present ones are of 27 December 2026:
+a better receiver for weak and fading signals, and a callsign that hardly ever clicks in the pauses. Replace `c/rx.inc` and `c/nora2.c`; stations that
+have not done so yet keep working with those that have. [What it does better](docs/results.md#what-changed-on-27-december-2026).
 
 <details>
 <summary><b>What is in this folder</b></summary>

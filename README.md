@@ -16,7 +16,7 @@ the voice straight into the amplitude and phase of 29 carriers, and another one 
 **NORA V2 is the one to use**, on the air and in new programs. The first version, [NORA V1](V1.md), stays here for the stations and programs that have it.
 
 - **Narrower:** 0.80 kHz, a little over half of V1.
-- **Better on weak signals:** in simulation at -6 dB, 86% of the words come through, against 64% for V1.
+- **Better on weak signals:** in simulation at -6 dB, 89% of the words come through, against 64% for V1.
 - **Tried on the air:** on 26 December 2026 it carried a contact between Sacramento and Atlanta on 20 m, on a strong signal. The day before, it was first received by a listener in the UK, through a KiwiSDR.
 
 If you have room for 2.3 kHz and a good signal, use [Mondrian](https://github.com/ibelinp/mondrian-vocoder): it sounds better.
@@ -51,11 +51,11 @@ Words a speech recognizer gets right, of 786 in 24 sentences not used in choosin
 |---|---|---|---|---|---|---|---|
 | Mondrian | 83% | 44% | 5% | 79% | 53% | 86% | 59% |
 | NORA V1 | 85% | 64% | 17% | 87% | 68% | 88% | 67% |
-| **NORA V2** | **95%** | **86%** | **62%** | **84%** | **71%** | **87%** | **68%** |
+| **NORA V2** | **94%** | **89%** | **64%** | **87%** | **77%** | **89%** | **73%** |
 | RADE V2 | 85% | 65% | 7% | 86% | 65% | 83% | 59% |
 
-- **In steady noise V2 is clearly ahead** of the other three: at -8 dB it still gets nearly as much through as RADE V2 and V1 do at -6 dB.
-- **Under fading V1, V2 and RADE V2 are too close to call.** Mondrian falls behind in 1 Hz fading at -3 dB.
+- **In steady noise V2 is clearly ahead** of the other three: at -8 dB it still gets as much through as RADE V2 and V1 do at -6 dB.
+- **Under fading V1, V2 and RADE V2 are too close to call at 0 dB and up.** At -3 dB V2 is ahead of RADE V2, and Mondrian falls behind in 1 Hz fading.
 
 ![Speech quality against signal strength](v2/docs/quality.png)
 
@@ -115,7 +115,8 @@ in one 192 kHz IQ file, with fading, drift, static and a carrier.
 
 ## Versions
 
-V2 is the current version. V1 and V2 stay as they are: their signals and weights will not change. Anything new that does not work with them on the air gets a new number.
+V2 is the current version. V1 and V2 stay as they are: their signals and weights will not change. The programs may get better: V2's
+[were last improved on 27 December 2026](v2/docs/results.md#what-changed-on-27-december-2026), and still work with the older ones. Anything new that does not work with them on the air gets a new number.
 
 ## Credits
 

@@ -47,7 +47,8 @@ Frame 0 carries no voice. All its cells are known to the receiver, each 1, i, -1
 ## Callsign frame
 
 There is no separate data channel. When the voice pauses, the transmitter may send a callsign frame in place of a voice frame;
-which pauses it uses is up to the transmitter. A transmission ends with four of them.
+which pauses it uses is up to the transmitter. Send few: each is a gap for the decoder and can make a soft click. `nora2.c` waits for 0.36 s of pause and
+sends at most one every 10 s. A transmission ends with four of them.
 
 - The pilots of symbols 0 and 2 are multiplied by -1. This tells a callsign frame from a voice frame.
 - 24 of the 78 cells carry a marker (`ID_MARK`), with one of two sets of values (`ID_MARKS`): the first during a transmission, the second in
@@ -89,3 +90,6 @@ Not normative, but this is what the reference receiver does: look for the start 
 frames; follow tuning and timing; estimate the channel at every cell from the pilots of three frames before to one frame after, for the signal strength and fading speed that fit best;
 equalize (MMSE); tell callsign frames by their pilots and marker; and hand the decoder network, for every 30 ms, the 19 equalized values and
 log10 of the SNR of each. For a callsign frame or a frame that is missing the decoder gets zeros with a log10 SNR of -2, and fills in by itself.
+Transmitters from before 27 December 2026 send up to two a second. If another callsign frame came at most four frames before, the voice is still in a pause: then the decoder gets the end of the voice frame before
+once more, or there would be a soft click at every callsign.
+On weak signals the channel is estimated from the pilots of up to 17 frames, of which only one comes after the frame being decoded.

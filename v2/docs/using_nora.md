@@ -22,6 +22,12 @@ Every function here starts with `nora2_` and every constant with `NORA2_`, so th
 `rx.inc` and `notch.inc`, so keep them in separate folders. A receiver only hears its own signal. To listen for V1 and V2, run both receivers on the same audio and play
 the one that locked first until it lets go: V2 can give a short stray sound on a V1 signal, up to 0.6 seconds a minute.
 
+## Taking over the changes of 27 December 2026
+
+Replace `c/rx.inc` (receiving) and `c/nora2.c` (the callsign, transmitting). The calls, the weights and the signal are the same, so your program does not change,
+and old and new stations work together.
+It needs about 18 MB more memory, and `nora2_open` takes 0.2 s in place of 0.13 s on an Apple M5 Max.
+
 ## Rules
 
 - Use one `nora2_t` from one thread at a time.
@@ -40,7 +46,7 @@ the one that locked first until it lets go: V2 can give a short stray sound on a
 3. At the end call `nora2_tx_end` and send that too, or the last word is lost and the receiver does not know that the over has ended. `out` needs
    room for 6144 samples.
 
-The callsign goes out in pauses of the voice and at the end of the over. If you talk without a pause, it is sent only at the end.
+The callsign goes out in the first pause of the voice of 0.36 s or more, then at most every 10 s in such a pause, and at the end of the over. If you talk without a pause, it is sent only at the end.
 
 Into the radio:
 

@@ -606,7 +606,8 @@ static int emit_id(nora2_t *m, int over, float *out) {
     return emit_frame(m, X, 1, out);
 }
 
-/* May the callsign take this frame's place? Only in pauses, at most every fourth frame. Looks back only: no delay. */
+/* May the callsign take this frame's place? Only after .36 s of pause, and at most every 10 s: the first one as soon as there is a pause.
+ * More often, it made soft clicks in the pauses. Looks back only: no delay. */
 static int in_pause(nora2_t *m, const float *x) {
     for (int j = 0; j < 4; j++) {
         float e = 0;
@@ -621,7 +622,7 @@ static int in_pause(nora2_t *m, const float *x) {
         m->p_quiet = l < m->p_peak - 28 || (l < m->p_low + 9 && l < m->p_peak - 18) ? m->p_quiet + 1 : 0;
     }
     m->p_since++; m->p_n++;
-    if (m->p_quiet >= 6 && m->p_since >= 4 && m->p_n > 4) { m->p_since = 0; return 1; }
+    if (m->p_quiet >= 12 && m->p_since >= 83 && m->p_n > 4) { m->p_since = 0; return 1; }
     return 0;
 }
 

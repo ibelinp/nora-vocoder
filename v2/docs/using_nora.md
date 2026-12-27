@@ -60,6 +60,8 @@ Into the radio:
 3. Play what comes out as it is. Turn off noise reduction, noise blanker and notch in the radio. The receiver removes steady carriers by itself.
 
 A receive filter of about 1.2 kHz, centered on 1500 Hz, keeps out neighbors. Leave more if stations are off tune.
+The receiver looks only at its own band, so a filter this narrow costs nothing. Older versions of `rx.inc`, without the function `foreign`, needed
+1.6 kHz or more: behind a narrower filter they found weak signals up to a few seconds late.
 
 `nora2_rx_status` gives lock, SNR in 3 kHz, tuning error, callsign and grid.
 

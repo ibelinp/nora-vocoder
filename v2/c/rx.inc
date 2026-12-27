@@ -29,9 +29,12 @@
 #define LLR_MIN 24.0f
 #define S_NET -4.0f               /* evidence left over uneven noise, start frame and pilots: for the real noise tried 1 find in 70 minutes is left */
 #define P_NET -8.0f
+#define OTHER 10.0f               /* evidence for another mode's rhythm: 40 and more on such signals, 8 at most on ours */
+#define STAY 5.0f                 /* another mode there too: pilots that fit this well keep the lock all the same */
+#define P_SURE 50.0f              /* the same for a new lock on the pilots: evidence of at least this and 4 a frame */
 #define COARSE 7.0f               /* less evidence than this at a coarse look: not worth a close one */
 
-static const float Q_MIN[4] = {6.5f, 6.0f, 5.5f, 5.0f}, FIT[4] = {28, 32, 40, 60};   /* for 1, 2, 4, 8 frame pairs */
+static const float Q_MIN[4] = {6.5f, 6.0f, 5.5f, 5.0f};   /* for 1, 2, 4, 8 frame pairs */
 static const double CHK_SNR[3] = {-3, 3, 12}, CHK_SPREAD[2] = {0.2, 1.5};
 static const double SNRS[6] = {-3, 1, 5, 10, 16, 24}, SPREADS[4] = {0.1, 0.5, 1.5, 3.0};
 enum { VOICE, CALL, OVER };
@@ -51,7 +54,7 @@ typedef struct {
     cpx *ya, *yb;                 /* analytic audio; the same in our band only (used up to nb) */
     cpx *b; long nb2;             /* 2 kHz, mixed to zero; b[i] is audio sample (b0 + i) * DEC */
     long base, n, b0, corr;       /* first and next audio sample kept; next start to correlate */
-    fft_t fs, f288, *fw[5];
+    fft_t fs, f288;
     cpx *HT;                      /* spectra of NTUNE x (6 pilot + 3 start) symbols */
     float *M, *B; long m0;        /* power at every start: frame pairs, start frame */
     gauss_t chk[4][NCHK], st[3];
@@ -217,7 +220,6 @@ static void rx_open(nora2_t *m) {
     int n = 0;
     for (int i = 0; i < NCELL; i++) if (MASK[i]) { x->ps[n] = i / NC; x->pc[n++] = i % NC; }
     fft_init(&x->fs, SFFT); fft_init(&x->f288, NFFT);
-    for (int i = 0; i < 5; i++) { x->fw[i] = malloc(sizeof(fft_t)); fft_init(x->fw[i], FRAME << i); }
     bandpass(h, 2 * H1 + 1, -1150, 1150, 5.0);
     for (int i = 0; i <= 2 * H1; i++) { x->f1[i] = cis(PI2 * 1500 * (i - H1) / FS); x->f1[i].re *= 2 * h[i]; x->f1[i].im *= 2 * h[i]; }
     bandpass(h, 2 * H2 + 1, -520, 520, 2.4);
@@ -253,7 +255,6 @@ static void rx_open(nora2_t *m) {
 static void rx_close(nora2_t *m) {
     rx_t *x = m->rx;
     fft_free(&x->fs); fft_free(&x->f288);
-    for (int i = 0; i < 5; i++) { fft_free(x->fw[i]); free(x->fw[i]); }
     for (int w = 0; w < 4; w++) for (int k = 0; k < NCHK; k++) free(x->chk[w][k].W);
     for (int k = 0; k < 3; k++) free(x->st[k].W);
     for (int i = 0; i < 8; i++) { est_t *e = &x->est[i / 4][i % 4]; free(e->ld); free(e->n0); free(e->A); free(e->Ri); free(e->ev); }
@@ -272,26 +273,32 @@ void nora2_rx_reset(nora2_t *m) {
 
 static double wrap(double a, double p) { return a - p * floor(a / p); }
 
-/* Signal over noise in our band, from the power beside it. */
-static float strength(rx_t *x, double t0, double fo, int lg) {
-    int n = FRAME << lg;
-    long a = (long)t0 - x->base;
-    if (a < 0) a = 0;
-    if (a + n > x->n - x->base) a = x->n - x->base - n;
-    if (a < 0) return 0;
-    cpx *t = malloc(sizeof(cpx) * 2 * (size_t)n), *F = t + n;
-    for (int i = 0; i < n; i++) { float w = 0.5f - 0.5f * (float)cos(PI2 * i / (n - 1)); t[i].re = x->ya[a + i].re * w; t[i].im = x->ya[a + i].im * w; }
-    fft_fwd(x->fw[lg], t, F);
-    static const double lo[5] = {1110, 900, 1960, 650, 2220}, hi[5] = {1890, 1040, 2100, 780, 2350};
-    double d[5];
-    for (int k = 0; k < 5; k++) {
-        double s = 0; int c = 0;
-        for (int i = (int)ceil((lo[k] + fo) * n / FS); i <= (int)((hi[k] + fo) * n / FS); i++) { s += pw(F[i]); c++; }
-        d[k] = s / c;
+/* Every OFDM voice mode repeats the end of each symbol just before it, at a distance and in a rhythm of its own: how surely has a[0..n) that of
+ * lag and per, for the best start? A carrier repeats at any distance, so the mean over all starts is taken off. */
+static float rhythm(const cpx *a, int n, int lag, int per) {
+    float re[NSYM] = {0}, im[NSYM] = {0}, e[NSYM] = {0}, best = 0, mr = 0, mi = 0;
+    int ns = (n - lag) / per;
+    for (int s = 0; s < ns; s++, a += per) for (int k = 0; k < per; k++) { cpx q = cmulc(a[k + lag], a[k]); re[k] += q.re; im[k] += q.im; e[k] += pw(a[k]) + pw(a[k + lag]); }
+    for (int k = 0; k < per; k++) { mr += re[k] / per; mi += im[k] / per; }
+    for (int s = 0; s < per; s += 2) {
+        float x = 0, y = 0, p = 1e-12f;
+        for (int i = 0; i < NCP - 6; i++) { int k = (s + i) % per; x += re[k] - mr; y += im[k] - mi; p += e[k]; }
+        float q = 2 * sqrtf(x * x + y * y) / p, l = -ns * 3.2f * logf(1 - (q > .98f ? .96f : q * q));
+        if (l > best) best = l;
     }
-    free(t);
-    double u = d[1] + d[2] < d[3] + d[4] ? d[1] + d[2] : d[3] + d[4], r = d[0] / (u / 2 + 1e-12) - 1;
-    return r > 0 ? (float)r : 0;
+    return best;
+}
+
+/* Another mode on our frequencies? RADE V2 has symbols of 128 + 32 samples; RADE V1, NORA V1 and Mondrian 160 + 32. Only our own band is
+ * looked at, so a narrow filter in the radio does no harm. n samples from t0. */
+static int foreign(const rx_t *x, double t0, int n) {
+    long a = (long)t0 - x->base;
+    if (a + n > x->n - x->base) a = x->n - x->base - n;
+    if (a < 0) a = 0;
+    if (a + n > x->n - x->base) return 0;
+    const cpx *v = x->yb + a; float l = rhythm(v, n, 128, 160), k = rhythm(v, n, 160, 192);
+    if (k > l) l = k;
+    return l > OTHER && l > rhythm(v, n, NFFT, NSYM) + 4;
 }
 
 /* The guard gaps, each a copy of the end of its symbol 36 ms later: correlation and power for start t. */
@@ -446,7 +453,7 @@ static int find_start(rx_t *x, long end, hit_t *h) {
     int late = bj;
     for (int j = bj; j < 17; j++) if (tot[bi][j] > bst - 2) late = j;
     double fo = near - 8 + 0.5 * bi;
-    if (hh[bi][bj] < S_LLR || hh[bi][bj] < NCELL * 0.13f * logf(1 + strength(x, (double)t0, fo, 0))) return 0;
+    if (hh[bi][bj] < S_LLR || foreign(x, (double)t0, FRAME)) return 0;
     float pc[NC] = {0}, ps[NF] = {0}; int s[NCELL], c[NCELL];
     for (int k = 0; k < NCELL; k++) {                        /* the cells as they fit best */
         s[k] = k / NC; c[k] = k % NC;
@@ -487,7 +494,7 @@ static int find_pairs(rx_t *x, long end, hit_t *h) {
                 found_t r = check(x, (long)got.t0 + NSYM * b, got.fo + 83.33 * a, w);
                 if (r.tot > got.tot + 1) got = r;
             }
-        if (got.l > LLR_MIN && got.l < FIT[w] && got.l <= (2 << w) * NPIL * 0.13f * logf(1 + strength(x, got.t0, got.fo, w + 1))) got.l = 0;
+        if (got.l > LLR_MIN && (got.l < P_SURE || got.l < 4 * (2 << w)) && foreign(x, got.t0, (2 << w) * FRAME)) got.l = 0;
         if (got.l > LLR_MIN && got.l - got.un > P_NET) { h->t0 = got.t0; h->fo = got.fo; h->l = got.l; h->n = 2 << w; return 1; }
     }
     return 0;
@@ -661,8 +668,7 @@ static int follow(nora2_t *m, float *out) {
             x->stat.sync = 1; x->stat.freq_offset = (float)x->fo; x->stat.snr_db = level(x->sm) - 5.71f;       /* per carrier -> in 3 kHz */
             x->silent = 0;
             x->e2 = (x->e2 > 0 ? x->e2 : 0) + x->ends[1];
-            float st = strength(x, t_out - 3 * FRAME, x->pf[3], 2), need = 9 * .13f * logf(1 + (st > 100 ? 100 : st)); if (need < 1.5f) need = 1.5f;
-            x->bad = x->q < need ? x->bad + 1 : x->bad > 2 ? x->bad - 2 : 0;
+            x->bad = x->q < 1.5f || (x->q < STAY && foreign(x, t_out - 3 * FRAME, 4 * FRAME)) ? x->bad + 1 : x->bad > 2 ? x->bad - 2 : 0;
             if (x->e2 > OVER_AT || x->bad >= WAIT_LOST) { x->on = 0; x->dead = x->t + 2 * FRAME + 90; return nout; }
         }
         if (past == 3 && x->q > 4) {
